@@ -6,6 +6,7 @@ struct MenuBarView: View {
     private enum Submenu: String {
         case refreshRate = "Refresh Rate"
         case displayModes = "Display Mode"
+        case rotation = "Rotation"
         case colorProfile = "Color Profile"
         case pip = "Picture in Picture"
         case virtualScreens = "Virtual Screens"
@@ -221,25 +222,28 @@ struct MenuBarView: View {
 
     private var automationTogglesSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: $appState.settings.ambientDimmingEnabled) {
+            HStack {
                 Label("Ambient External Dimming", systemImage: "sun.min")
                     .font(.body)
+                Spacer()
+                Toggle("", isOn: $appState.settings.ambientDimmingEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
-            .toggleStyle(.switch)
-            .controlSize(.small)
 
-            Toggle(isOn: $appState.settings.autoAppearanceEnabled) {
-                HStack {
-                    Label("Auto Dark / Light Mode", systemImage: "circle.lefthalf.filled")
-                        .font(.body)
-                    Spacer()
-                    Text(appState.appearanceService.currentAppearance.rawValue)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+            HStack(spacing: 8) {
+                Label("Auto Dark / Light Mode", systemImage: "circle.lefthalf.filled")
+                    .font(.body)
+                Spacer()
+                Text(appState.appearanceService.currentAppearance.rawValue)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Toggle("", isOn: $appState.settings.autoAppearanceEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
-            .toggleStyle(.switch)
-            .controlSize(.small)
         }
         .padding(.horizontal, 6)
     }
@@ -263,6 +267,14 @@ struct MenuBarView: View {
                     badge: display.currentMode?.resolutionLabel ?? "",
                     systemImage: "rectangle.on.rectangle"
                 )
+
+                if !display.isBuiltIn {
+                    submenuTrigger(
+                        id: .rotation,
+                        badge: display.rotation == 0 ? "Standard" : "\(display.rotation)°",
+                        systemImage: "rotate.right"
+                    )
+                }
 
                 submenuTrigger(
                     id: .colorProfile,
@@ -366,6 +378,17 @@ struct MenuBarView: View {
                         }
                     }
                     .frame(height: 220)
+                }
+            }
+
+        case .rotation:
+            if let display = activeDisplay {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach([(0, "Standard (0°)"), (90, "90°"), (180, "180°"), (270, "270°")], id: \.0) { angle, label in
+                        submenuOptionButton(label: label, isSelected: display.rotation == angle) {
+                            appState.displayManager.setRotation(angle, for: display.id)
+                        }
+                    }
                 }
             }
 

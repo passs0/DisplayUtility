@@ -11,9 +11,16 @@ final class DisplayManager {
     let ddcController = DDCController()
     let brightnessController: BrightnessController
 
+    private typealias SetRotationFn = @convention(c) (CGDirectDisplayID, Int32) -> Int32
+    private let skyLightHandle: UnsafeMutableRawPointer?
+    private let setRotationFn: SetRotationFn?
+
     @ObservationIgnored nonisolated(unsafe) private var callbackRegistered = false
 
     init() {
+        let slHandle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+        self.skyLightHandle = slHandle
+        self.setRotationFn = slHandle.flatMap { unsafeBitCast(dlsym($0, "SLSSetDisplayRotation"), to: SetRotationFn?.self) }
         self.brightnessController = BrightnessController(ddcController: ddcController)
         refreshDisplays()
         registerReconfigurationCallback()
@@ -192,6 +199,13 @@ final class DisplayManager {
             )
         }
         applyOrigins(shifted)
+    }
+
+    func setRotation(_ angle: Int, for displayID: CGDirectDisplayID) {
+        guard let setRotationFn else { return }
+        let validAngle = [0, 90, 180, 270].contains(angle) ? angle : 0
+        _ = setRotationFn(displayID, Int32(validAngle))
+        refreshDisplays()
     }
 
     // MARK: - Notch & Logical Resolution Helpers

@@ -241,6 +241,18 @@ struct MainWindowView: View {
                         }
                     }
                 }
+
+                if !display.isBuiltIn {
+                    Picker("Rotation", selection: Binding(
+                        get: { display.rotation },
+                        set: { appState.displayManager.setRotation($0, for: display.id) }
+                    )) {
+                        Text("Standard").tag(0)
+                        Text("90°").tag(90)
+                        Text("180°").tag(180)
+                        Text("270°").tag(270)
+                    }
+                }
             } header: {
                 Text("Resolution")
             }
