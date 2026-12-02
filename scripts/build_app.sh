@@ -21,7 +21,18 @@ cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/${BIN_NAME}"
 strip -rSTx "$APP_BUNDLE/Contents/MacOS/${BIN_NAME}"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 
-if [ -f "$ROOT_DIR/assets/icon_mac.png" ]; then
+if [ -d "$ROOT_DIR/Resources/AppIcon.icon" ] && xcrun --find actool >/dev/null 2>&1; then
+    xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \
+        --compile "$APP_BUNDLE/Contents/Resources" \
+        --app-icon AppIcon \
+        --include-all-app-icons \
+        --enable-on-demand-resources NO \
+        --development-region en \
+        --target-device mac \
+        --minimum-deployment-target 15.0 \
+        --platform macosx \
+        --output-partial-info-plist "$ROOT_DIR/.build/AppIcon-Info.plist"
+elif [ -f "$ROOT_DIR/assets/icon_mac.png" ]; then
     ICONSET="$ROOT_DIR/.build/AppIcon.iconset"
     rm -rf "$ICONSET"
     mkdir -p "$ICONSET"
