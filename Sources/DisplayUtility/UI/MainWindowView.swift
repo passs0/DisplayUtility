@@ -264,6 +264,8 @@ struct MainWindowView: View {
                                         Task {
                                             try? await Task.sleep(for: .milliseconds(350))
                                             appState.displayManager.setMirror(displayID: display.id, mirrorOf: virtual.displayID)
+                                            try? await Task.sleep(for: .milliseconds(250))
+                                            NSApp.activate(ignoringOtherApps: true)
                                         }
                                     }
                                 }
