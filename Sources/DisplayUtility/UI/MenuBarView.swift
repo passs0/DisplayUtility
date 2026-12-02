@@ -4,17 +4,19 @@ import SwiftUI
 struct MenuBarView: View {
     @Bindable var appState: AppState
     @Environment(\.openWindow) private var openWindow
+    @State private var showTuning = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
             controlCenterToggles
             displaysSection
+            tuningDisclosure
             Divider()
             footerSection
         }
         .padding(14)
-        .frame(width: 330)
+        .frame(width: 340)
     }
 
     private var headerSection: some View {
@@ -202,6 +204,98 @@ struct MenuBarView: View {
                 .padding(10)
                 .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
+        }
+    }
+
+    private var tuningDisclosure: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.snappy(duration: 0.22)) {
+                    showTuning.toggle()
+                }
+            } label: {
+                HStack {
+                    Label("Tuning & Automation", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Image(systemName: showTuning ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous), interactive: true)
+            }
+            .buttonStyle(.plain)
+
+            if showTuning {
+                VStack(alignment: .leading, spacing: 8) {
+                    compactSlider(
+                        label: "Min Bright",
+                        value: $appState.settings.ambientMinBrightness,
+                        range: 0.05...0.8,
+                        formatted: "\(Int((appState.settings.ambientMinBrightness * 100).rounded()))%"
+                    )
+                    compactSlider(
+                        label: "Max Bright",
+                        value: $appState.settings.ambientMaxBrightness,
+                        range: 0.2...1.0,
+                        formatted: "\(Int((appState.settings.ambientMaxBrightness * 100).rounded()))%"
+                    )
+                    compactSlider(
+                        label: "Theme Lux",
+                        value: $appState.settings.appearanceDarkThresholdLux,
+                        range: 5...200,
+                        formatted: "\(Int(appState.settings.appearanceDarkThresholdLux.rounded())) lx"
+                    )
+                    compactSlider(
+                        label: "Theme Delay",
+                        value: $appState.settings.appearanceDebounceSeconds,
+                        range: 1...15,
+                        formatted: "\(Int(appState.settings.appearanceDebounceSeconds.rounded())) s"
+                    )
+
+                    Divider()
+
+                    HStack {
+                        Toggle("Protect Config", isOn: $appState.settings.configProtectionEnabled)
+                            .onChange(of: appState.settings.configProtectionEnabled) { _, enabled in
+                                if enabled { appState.saveProtectedConfiguration() }
+                            }
+                        Spacer()
+                        Toggle("Hotkeys", isOn: $appState.settings.globalHotkeysEnabled)
+                            .onChange(of: appState.settings.globalHotkeysEnabled) { _, _ in
+                                appState.syncHotkeySetting()
+                            }
+                    }
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption)
+                }
+                .padding(10)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+
+    private func compactSlider(
+        label: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        formatted: String
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 72, alignment: .leading)
+            Slider(value: value, in: range)
+                .controlSize(.mini)
+            Text(formatted)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .trailing)
         }
     }
 

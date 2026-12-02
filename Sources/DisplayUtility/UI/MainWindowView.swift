@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct MainWindowView: View {
     @Bindable var appState: AppState
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var selectedDisplayID: CGDirectDisplayID?
     @State private var showAllResolutions = false
     @State private var virtualHiDPIPresetWidth = 1920
@@ -23,12 +24,12 @@ struct MainWindowView: View {
     @State private var showingLUTImporter = false
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(SidebarTab.allCases, selection: $appState.selectedTab) { tab in
                 Label(tab.rawValue, systemImage: tab.systemImage)
                     .tag(tab)
             }
-            .navigationSplitViewColumnWidth(min: 195, ideal: 215)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, maxWidth: 220)
         } detail: {
             Group {
                 switch appState.selectedTab ?? .displays {
@@ -44,6 +45,7 @@ struct MainWindowView: View {
                     ambientAndThemeDetail
                 }
             }
+            .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle((appState.selectedTab ?? .displays).rawValue)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
