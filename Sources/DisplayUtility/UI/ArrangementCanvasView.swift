@@ -8,6 +8,7 @@ struct ArrangementCanvasView: View {
     @State private var draftOrigins: [CGDirectDisplayID: CGPoint] = [:]
     @State private var activeDragID: CGDirectDisplayID?
     @State private var dragStartOrigin: CGPoint = .zero
+    @State private var snapGuideLine: (start: CGPoint, end: CGPoint)?
 
     private let scale: CGFloat = 0.085
 
@@ -17,7 +18,7 @@ struct ArrangementCanvasView: View {
                 ContentUnavailableView(
                     "Single Display Active",
                     systemImage: "display",
-                    description: Text("Connect an external display to arrange multiple screens.")
+                    description: Text("Connect or create a second display to arrange screens.")
                 )
             } else {
                 GeometryReader { proxy in
@@ -26,7 +27,21 @@ struct ArrangementCanvasView: View {
 
                     ZStack {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(.quaternary.opacity(0.3))
+                            .fill(.quaternary.opacity(0.28))
+
+                        if let guide = snapGuideLine {
+                            Path { path in
+                                path.move(to: CGPoint(
+                                    x: center.x + (guide.start.x - boundingCenter.x) * scale,
+                                    y: center.y + (guide.start.y - boundingCenter.y) * scale
+                                ))
+                                path.addLine(to: CGPoint(
+                                    x: center.x + (guide.end.x - boundingCenter.x) * scale,
+                                    y: center.y + (guide.end.y - boundingCenter.y) * scale
+                                ))
+                            }
+                            .stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        }
 
                         ForEach(displays) { display in
                             let origin = draftOrigins[display.id] ?? display.bounds.origin
@@ -50,10 +65,13 @@ struct ArrangementCanvasView: View {
                                                 x: dragStartOrigin.x + value.translation.width / scale,
                                                 y: dragStartOrigin.y + value.translation.height / scale
                                             )
-                                            draftOrigins[display.id] = snappedOrigin(for: display, proposed: proposed)
+                                            let result = snappedOrigin(for: display, proposed: proposed)
+                                            draftOrigins[display.id] = result.origin
+                                            snapGuideLine = result.guide
                                         }
                                         .onEnded { _ in
                                             activeDragID = nil
+                                            snapGuideLine = nil
                                         }
                                 )
                         }
@@ -62,7 +80,7 @@ struct ArrangementCanvasView: View {
                 .frame(minHeight: 340)
 
                 HStack {
-                    Text("Drag any display to reposition. Edges snap automatically.")
+                    Text("Drag to reposition. Snaps to centered edges (iPad-style) or anywhere along an edge.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -71,7 +89,7 @@ struct ArrangementCanvasView: View {
                     }
                     .disabled(!hasChanges)
 
-                    Button("Done") {
+                    Button("Apply") {
                         onApplyOrigins(draftOrigins)
                     }
                     .buttonStyle(.borderedProminent)
@@ -86,16 +104,16 @@ struct ArrangementCanvasView: View {
     }
 
     private func displayTile(_ display: DisplayInfo, size: CGSize, isDragging: Bool) -> some View {
-        let tileWidth = max(64, size.width)
-        let tileHeight = max(44, size.height)
+        let tileWidth = max(68, size.width)
+        let tileHeight = max(46, size.height)
 
         return ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.accentColor.opacity(isDragging ? 0.55 : 0.35),
-                            Color.indigo.opacity(isDragging ? 0.45 : 0.25)
+                            Color.accentColor.opacity(isDragging ? 0.52 : 0.34),
+                            Color.indigo.opacity(isDragging ? 0.42 : 0.24)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -123,8 +141,8 @@ struct ArrangementCanvasView: View {
         }
         .frame(width: tileWidth, height: tileHeight)
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(isDragging ? Color.accentColor : Color.primary.opacity(0.35), lineWidth: isDragging ? 2.5 : 1.2)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(isDragging ? Color.accentColor : Color.primary.opacity(0.32), lineWidth: isDragging ? 2.5 : 1.2)
         )
     }
 
@@ -150,9 +168,15 @@ struct ArrangementCanvasView: View {
         draftOrigins = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.bounds.origin) })
     }
 
-    private func snappedOrigin(for target: DisplayInfo, proposed: CGPoint) -> CGPoint {
-        let threshold: CGFloat = 60
+    private func snappedOrigin(
+        for target: DisplayInfo,
+        proposed: CGPoint
+    ) -> (origin: CGPoint, guide: (start: CGPoint, end: CGPoint)?) {
+        let edgeThreshold: CGFloat = 70
+        let centerThreshold: CGFloat = 110
         var snapped = proposed
+        var guide: (start: CGPoint, end: CGPoint)?
+
         let w = target.bounds.width
         let h = target.bounds.height
 
@@ -160,14 +184,38 @@ struct ArrangementCanvasView: View {
             let oOrigin = draftOrigins[other.id] ?? other.bounds.origin
             let oRect = CGRect(origin: oOrigin, size: other.bounds.size)
 
-            if abs(proposed.x - oRect.maxX) < threshold { snapped.x = oRect.maxX }
-            if abs((proposed.x + w) - oRect.minX) < threshold { snapped.x = oRect.minX - w }
-            if abs(proposed.x - oRect.minX) < threshold { snapped.x = oRect.minX }
+            // Snap touching edges (left/right/top/bottom)
+            if abs(proposed.x - oRect.maxX) < edgeThreshold { snapped.x = oRect.maxX }
+            if abs((proposed.x + w) - oRect.minX) < edgeThreshold { snapped.x = oRect.minX - w }
+            if abs(proposed.y - oRect.maxY) < edgeThreshold { snapped.y = oRect.maxY }
+            if abs((proposed.y + h) - oRect.minY) < edgeThreshold { snapped.y = oRect.minY - h }
 
-            if abs(proposed.y - oRect.maxY) < threshold { snapped.y = oRect.maxY }
-            if abs((proposed.y + h) - oRect.minY) < threshold { snapped.y = oRect.minY - h }
-            if abs(proposed.y - oRect.minY) < threshold { snapped.y = oRect.minY }
+            // iPad-style centered 4-edge snapping (horizontal & vertical midpoints)
+            let proposedMidX = snapped.x + w / 2
+            let proposedMidY = snapped.y + h / 2
+
+            if abs(proposedMidX - oRect.midX) < centerThreshold {
+                snapped.x = oRect.midX - w / 2
+                guide = (
+                    start: CGPoint(x: oRect.midX, y: min(snapped.y, oRect.minY) - 120),
+                    end: CGPoint(x: oRect.midX, y: max(snapped.y + h, oRect.maxY) + 120)
+                )
+            } else {
+                if abs(proposed.x - oRect.minX) < edgeThreshold { snapped.x = oRect.minX }
+                if abs((proposed.x + w) - oRect.maxX) < edgeThreshold { snapped.x = oRect.maxX - w }
+            }
+
+            if abs(proposedMidY - oRect.midY) < centerThreshold {
+                snapped.y = oRect.midY - h / 2
+                guide = (
+                    start: CGPoint(x: min(snapped.x, oRect.minX) - 120, y: oRect.midY),
+                    end: CGPoint(x: max(snapped.x + w, oRect.maxX) + 120, y: oRect.midY)
+                )
+            } else {
+                if abs(proposed.y - oRect.minY) < edgeThreshold { snapped.y = oRect.minY }
+                if abs((proposed.y + h) - oRect.maxY) < edgeThreshold { snapped.y = oRect.maxY - h }
+            }
         }
-        return snapped
+        return (snapped, guide)
     }
 }

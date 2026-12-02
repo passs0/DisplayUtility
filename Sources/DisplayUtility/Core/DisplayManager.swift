@@ -163,6 +163,31 @@ final class DisplayManager {
         }
     }
 
+    func setMirror(displayID: CGDirectDisplayID, mirrorOf masterID: CGDirectDisplayID) {
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+        CGConfigureDisplayMirrorOfDisplay(config, displayID, masterID)
+        if CGCompleteDisplayConfiguration(config, .permanently) == .success {
+            refreshDisplays()
+        } else {
+            CGCancelDisplayConfiguration(config)
+        }
+    }
+
+    func setMainDisplay(_ newMainID: CGDirectDisplayID) {
+        guard let newMain = displays.first(where: { $0.id == newMainID }) else { return }
+        let offsetX = -newMain.bounds.origin.x
+        let offsetY = -newMain.bounds.origin.y
+        var shifted: [CGDirectDisplayID: CGPoint] = [:]
+        for display in displays {
+            shifted[display.id] = CGPoint(
+                x: display.bounds.origin.x + offsetX,
+                y: display.bounds.origin.y + offsetY
+            )
+        }
+        applyOrigins(shifted)
+    }
+
     // MARK: - Private Helpers
 
     private func availableModes(for displayID: CGDirectDisplayID) -> [DisplayModeDescriptor] {

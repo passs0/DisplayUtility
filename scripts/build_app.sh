@@ -20,6 +20,25 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/${BIN_NAME}"
 strip -rSTx "$APP_BUNDLE/Contents/MacOS/${BIN_NAME}"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
+
+if [ -f "$ROOT_DIR/assets/icon_mac.png" ]; then
+    ICONSET="$ROOT_DIR/.build/AppIcon.iconset"
+    rm -rf "$ICONSET"
+    mkdir -p "$ICONSET"
+    sips -z 16 16     "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_16x16.png" >/dev/null
+    sips -z 32 32     "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_16x16@2x.png" >/dev/null
+    sips -z 32 32     "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_32x32.png" >/dev/null
+    sips -z 64 64     "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_32x32@2x.png" >/dev/null
+    sips -z 128 128   "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_128x128.png" >/dev/null
+    sips -z 256 256   "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_128x128@2x.png" >/dev/null
+    sips -z 256 256   "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_256x256.png" >/dev/null
+    sips -z 512 512   "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_256x256@2x.png" >/dev/null
+    sips -z 512 512   "$ROOT_DIR/assets/icon_mac.png" --out "$ICONSET/icon_512x512.png" >/dev/null
+    cp "$ROOT_DIR/assets/icon_mac.png" "$ICONSET/icon_512x512@2x.png"
+    iconutil -c icns "$ICONSET" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+    rm -rf "$ICONSET"
+fi
+
 codesign --force --sign - "$APP_BUNDLE"
 
 echo "Built $APP_BUNDLE"

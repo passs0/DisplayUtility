@@ -11,13 +11,14 @@ struct VirtualDisplayConfig: Identifiable, Hashable, Sendable {
     var refreshRate: Double
     var hiDPI: Bool
     var displayID: CGDirectDisplayID
+    var mirroredToDisplayID: CGDirectDisplayID?
 
     static let presets: [(label: String, width: Int, height: Int, hiDPI: Bool)] = [
         ("1920 × 1080 (FHD HiDPI)", 1920, 1080, true),
         ("2560 × 1440 (QHD HiDPI)", 2560, 1440, true),
         ("3840 × 2160 (4K HiDPI)", 3840, 2160, true),
-        ("3440 × 1440 (Ultrawide)", 3440, 1440, false),
-        ("1920 × 1200 (16:10)", 1920, 1200, true)
+        ("1600 × 900 (Scaled HiDPI)", 1600, 900, true),
+        ("3440 × 1440 (Ultrawide)", 3440, 1440, false)
     ]
 }
 
@@ -26,7 +27,7 @@ struct VirtualDisplayConfig: Identifiable, Hashable, Sendable {
 @Observable
 final class VirtualDisplayService {
     private(set) var activeDisplays: [VirtualDisplayConfig] = []
-    private var retainedInstances: [UUID: AnyObject] = [:]
+    private var retainedInstances: [UUID: NSObject] = [:]
 
     var isSupported: Bool {
         NSClassFromString("CGVirtualDisplay") != nil &&
@@ -41,7 +42,8 @@ final class VirtualDisplayService {
         width: Int,
         height: Int,
         refreshRate: Double = 60.0,
-        hiDPI: Bool = true
+        hiDPI: Bool = true,
+        mirroredToDisplayID: CGDirectDisplayID? = nil
     ) -> VirtualDisplayConfig? {
         guard let descCls = NSClassFromString("CGVirtualDisplayDescriptor") as? NSObject.Type,
               let settingsCls = NSClassFromString("CGVirtualDisplaySettings") as? NSObject.Type,
@@ -57,7 +59,6 @@ final class VirtualDisplayService {
         descriptor.setValue(name, forKey: "name")
         descriptor.setValue(UInt32(pixelWidth), forKey: "maxPixelsWide")
         descriptor.setValue(UInt32(pixelHeight), forKey: "maxPixelsHigh")
-        // Approximate 27-inch physical dimensions for sensible macOS DPI heuristics.
         descriptor.setValue(NSValue(size: NSSize(width: 597, height: 336)), forKey: "sizeInMillimeters")
         descriptor.setValue(UInt32(0x1234), forKey: "vendorID")
         descriptor.setValue(UInt32(0x5678), forKey: "productID")
@@ -65,19 +66,28 @@ final class VirtualDisplayService {
         descriptor.setValue(DispatchQueue.main, forKey: "queue")
 
         let modeInitSel = NSSelectorFromString("initWithWidth:height:refreshRate:")
-        guard let modeAlloc = class_createInstance(modeCls, 0) as? NSObject,
-              let modeImp = class_getMethodImplementation(modeCls, modeInitSel) else {
+        guard let modeImp = class_getMethodImplementation(modeCls, modeInitSel) else {
             return nil
         }
-        typealias ModeInitFn = @convention(c) (AnyObject, Selector, UInt32, UInt32, Double) -> AnyObject?
+        typealias ModeInitFn = @convention(c) (AnyObject, Selector, UInt, UInt, Double) -> AnyObject?
         let initMode = unsafeBitCast(modeImp, to: ModeInitFn.self)
-        guard let modeObj = initMode(modeAlloc, modeInitSel, UInt32(pixelWidth), UInt32(pixelHeight), refreshRate) else {
-            return nil
+
+        var modes: [AnyObject] = []
+        if let nativeMode = (class_createInstance(modeCls, 0) as? NSObject).flatMap({
+            initMode($0, modeInitSel, UInt(pixelWidth), UInt(pixelHeight), refreshRate)
+        }) {
+            modes.append(nativeMode)
         }
+        if hiDPI, let logicalMode = (class_createInstance(modeCls, 0) as? NSObject).flatMap({
+            initMode($0, modeInitSel, UInt(width), UInt(height), refreshRate)
+        }) {
+            modes.append(logicalMode)
+        }
+        guard !modes.isEmpty else { return nil }
 
         let settings = settingsCls.init()
         settings.setValue(hiDPI ? 1 : 0, forKey: "hiDPI")
-        settings.setValue([modeObj], forKey: "modes")
+        settings.setValue(modes, forKey: "modes")
 
         let displayInitSel = NSSelectorFromString("initWithDescriptor:")
         guard let displayAlloc = class_createInstance(displayCls, 0) as? NSObject,
@@ -91,7 +101,14 @@ final class VirtualDisplayService {
         }
 
         let applySel = NSSelectorFromString("applySettings:")
-        _ = virtualDisplay.perform(applySel, with: settings)
+        guard let applyImp = class_getMethodImplementation(displayCls, applySel) else {
+            return nil
+        }
+        typealias ApplyFn = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
+        let applySettings = unsafeBitCast(applyImp, to: ApplyFn.self)
+        guard applySettings(virtualDisplay, applySel, settings) else {
+            return nil
+        }
 
         let rawID = (virtualDisplay.value(forKey: "displayID") as? NSNumber)?.uint32Value ?? 0
         guard rawID != 0 else { return nil }
@@ -104,7 +121,8 @@ final class VirtualDisplayService {
             height: height,
             refreshRate: refreshRate,
             hiDPI: hiDPI,
-            displayID: CGDirectDisplayID(rawID)
+            displayID: CGDirectDisplayID(rawID),
+            mirroredToDisplayID: mirroredToDisplayID
         )
         retainedInstances[id] = virtualDisplay
         activeDisplays.append(config)

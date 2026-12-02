@@ -25,6 +25,9 @@ struct MainWindowView: View {
     @Bindable var appState: AppState
     @State private var selectedTab: SidebarTab? = .displays
     @State private var selectedDisplayID: CGDirectDisplayID?
+    @State private var showAllResolutions = false
+    @State private var virtualHiDPIPresetWidth = 1920
+    @State private var virtualHiDPIPresetHeight = 1080
 
     // Virtual Screen creation state
     @State private var newVirtualName = "Virtual Display"
@@ -72,7 +75,7 @@ struct MainWindowView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: 760, minHeight: 560)
+        .frame(minWidth: 780, minHeight: 580)
         .onAppear {
             if selectedDisplayID == nil {
                 selectedDisplayID = appState.displayManager.displays.first?.id
@@ -100,7 +103,7 @@ struct MainWindowView: View {
             ?? appState.displayManager.displays.first
     }
 
-    // MARK: - Displays Pane
+    // MARK: - Displays Pane (Apple System Settings Style)
 
     private var displaysDetail: some View {
         VStack(spacing: 0) {
@@ -122,7 +125,7 @@ struct MainWindowView: View {
 
     private var displaySelectorStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 ForEach(appState.displayManager.displays) { display in
                     let isSelected = display.id == selectedDisplay?.id
                     Button {
@@ -130,7 +133,7 @@ struct MainWindowView: View {
                     } label: {
                         VStack(spacing: 8) {
                             ZStack(alignment: .top) {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
                                     .fill(
                                         LinearGradient(
                                             colors: [Color.accentColor.opacity(0.45), Color.indigo.opacity(0.35)],
@@ -138,16 +141,16 @@ struct MainWindowView: View {
                                             endPoint: .bottomTrailing
                                         )
                                     )
-                                    .frame(width: display.isBuiltIn ? 74 : 90, height: 52)
+                                    .frame(width: display.isBuiltIn ? 78 : 96, height: 54)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
                                             .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.25), lineWidth: isSelected ? 2.5 : 1)
                                     )
 
                                 if display.isMain {
                                     RoundedRectangle(cornerRadius: 1)
-                                        .fill(.white.opacity(0.85))
-                                        .frame(width: display.isBuiltIn ? 68 : 84, height: 3)
+                                        .fill(.white.opacity(0.88))
+                                        .frame(width: display.isBuiltIn ? 70 : 88, height: 3.5)
                                         .padding(.top, 3)
                                 }
                             }
@@ -181,6 +184,114 @@ struct MainWindowView: View {
 
     private func displaySettingsForm(for display: DisplayInfo) -> some View {
         Form {
+            if appState.displayManager.displays.count > 1 {
+                Section {
+                    LabeledContent("Use as") {
+                        Picker("Use as", selection: Binding(
+                            get: { display.isMain ? "main" : "extended" },
+                            set: { role in
+                                if role == "main" {
+                                    appState.displayManager.setMainDisplay(display.id)
+                                }
+                            }
+                        )) {
+                            Text("Main display").tag("main")
+                            Text("Extended display").tag("extended")
+                        }
+                        .labelsHidden()
+                        .frame(width: 180)
+                    }
+                }
+            }
+
+            Section {
+                resolutionThumbnailStrip(for: display)
+
+                Toggle("Show all resolutions", isOn: $showAllResolutions)
+
+                if showAllResolutions, let current = display.currentMode {
+                    Picker("Resolution", selection: Binding(
+                        get: { current },
+                        set: { appState.displayManager.applyDisplayMode($0, for: display.id) }
+                    )) {
+                        ForEach(display.availableModes) { mode in
+                            Text(mode.detailLabel).tag(mode)
+                        }
+                    }
+                }
+
+                let refreshRates = Array(Set(display.availableModes.map { Int($0.refreshRate.rounded()) })).filter { $0 > 0 }.sorted(by: >)
+                if refreshRates.count > 1, let current = display.currentMode {
+                    Picker("Refresh rate", selection: Binding(
+                        get: { Int(current.refreshRate.rounded()) },
+                        set: { hz in
+                            if let match = display.availableModes.first(where: {
+                                $0.width == current.width && $0.height == current.height && Int($0.refreshRate.rounded()) == hz
+                            }) {
+                                appState.displayManager.applyDisplayMode(match, for: display.id)
+                            }
+                        }
+                    )) {
+                        ForEach(refreshRates, id: \.self) { hz in
+                            Text("\(hz) Hertz").tag(hz)
+                        }
+                    }
+                }
+            } header: {
+                Text("Resolution")
+            }
+
+            if !display.isBuiltIn {
+                Section {
+                    let activeMirror = appState.virtualDisplayService.activeDisplays.first { $0.mirroredToDisplayID == display.id }
+                    if let activeMirror {
+                        LabeledContent("Virtual HiDPI Active") {
+                            HStack(spacing: 10) {
+                                Text("\(activeMirror.width)×\(activeMirror.height) HiDPI")
+                                    .foregroundStyle(.secondary)
+                                Button("Disable") {
+                                    appState.displayManager.setMirror(displayID: display.id, mirrorOf: kCGNullDirectDisplay)
+                                    appState.virtualDisplayService.removeVirtualDisplay(id: activeMirror.id)
+                                    appState.displayManager.refreshDisplays()
+                                }
+                            }
+                        }
+                    } else {
+                        LabeledContent("Target HiDPI Scale") {
+                            HStack(spacing: 10) {
+                                Picker("HiDPI Scale", selection: $virtualHiDPIPresetWidth) {
+                                    Text("1600 × 900 HiDPI").tag(1600)
+                                    Text("1920 × 1080 HiDPI").tag(1920)
+                                    Text("2560 × 1440 HiDPI").tag(2560)
+                                }
+                                .labelsHidden()
+                                .frame(width: 185)
+                                .onChange(of: virtualHiDPIPresetWidth) { _, newW in
+                                    virtualHiDPIPresetHeight = (newW * 9) / 16
+                                }
+
+                                Button("Enable HiDPI") {
+                                    if let virtual = appState.virtualDisplayService.createVirtualDisplay(
+                                        name: "\(display.name) HiDPI",
+                                        width: virtualHiDPIPresetWidth,
+                                        height: virtualHiDPIPresetHeight,
+                                        hiDPI: true,
+                                        mirroredToDisplayID: display.id
+                                    ) {
+                                        appState.displayManager.setMirror(displayID: display.id, mirrorOf: virtual.displayID)
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("External HiDPI Scaling")
+                } footer: {
+                    Text("Creates a 2× Retina virtual framebuffer and mirrors it onto this external monitor for crisp HiDPI text when macOS hides native HiDPI modes.")
+                }
+            }
+
             Section("Brightness & Dimming") {
                 LabeledContent("Brightness") {
                     HStack(spacing: 10) {
@@ -262,21 +373,6 @@ struct MainWindowView: View {
                 }
             }
 
-            Section("Resolution & Refresh Rate") {
-                if let current = display.currentMode {
-                    Picker("Display Mode", selection: Binding(
-                        get: { current },
-                        set: { appState.displayManager.applyDisplayMode($0, for: display.id) }
-                    )) {
-                        ForEach(display.availableModes) { mode in
-                            Text(mode.detailLabel).tag(mode)
-                        }
-                    }
-                } else {
-                    LabeledContent("Display Mode", value: "Unavailable")
-                }
-            }
-
             Section("Hardware Details") {
                 LabeledContent("Control Protocol", value: display.isBuiltIn ? "Apple DisplayServices" : (display.supportsDDC ? "DDC/CI (IOAVService)" : "Software Gamma"))
                 LabeledContent("Display ID", value: "\(display.id)")
@@ -284,6 +380,66 @@ struct MainWindowView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func resolutionThumbnailStrip(for display: DisplayInfo) -> some View {
+        let preferred = uniqueResolutionModes(for: display)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(preferred) { mode in
+                    let isCurrent = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
+                    Button {
+                        appState.displayManager.applyDisplayMode(mode, for: display.id)
+                    } label: {
+                        VStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.secondary.opacity(0.12))
+                                .frame(width: 78, height: 48)
+                                .overlay(
+                                    VStack(spacing: 2) {
+                                        Text("Aa")
+                                            .font(.system(size: mode.width < 1500 ? 18 : (mode.width > 2200 ? 11 : 14), weight: .medium))
+                                        if mode.isHiDPI {
+                                            Text("HiDPI")
+                                                .font(.system(size: 8, weight: .semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                        }
+                                    }
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(isCurrent ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isCurrent ? 2 : 1)
+                                )
+
+                            Text(mode.resolutionLabel)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(isCurrent ? .primary : .secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func uniqueResolutionModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
+        var seen = Set<String>()
+        var result: [DisplayModeDescriptor] = []
+        // Prefer HiDPI modes first when deduplicating by logical resolution.
+        let sorted = display.availableModes.sorted { lhs, rhs in
+            if lhs.width != rhs.width { return lhs.width < rhs.width }
+            if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
+            return lhs.refreshRate > rhs.refreshRate
+        }
+        for mode in sorted {
+            let key = "\(mode.width)x\(mode.height)"
+            if !seen.contains(key) {
+                seen.insert(key)
+                result.append(mode)
+            }
+        }
+        return Array(result.prefix(6))
     }
 
     // MARK: - Arrangement Pane
@@ -357,6 +513,9 @@ struct MainWindowView: View {
                                     .font(.callout.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                 Button(role: .destructive) {
+                                    if let mirrorTarget = vDisplay.mirroredToDisplayID {
+                                        appState.displayManager.setMirror(displayID: mirrorTarget, mirrorOf: kCGNullDirectDisplay)
+                                    }
                                     appState.virtualDisplayService.removeVirtualDisplay(id: vDisplay.id)
                                     appState.displayManager.refreshDisplays()
                                 } label: {
