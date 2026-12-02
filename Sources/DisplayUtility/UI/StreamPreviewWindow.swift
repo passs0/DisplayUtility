@@ -13,16 +13,21 @@ final class StreamPreviewWindow: NSWindow {
 
         super.init(
             contentRect: NSRect(x: 120, y: 120, width: initialWidth, height: initialHeight),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
 
         self.title = title
+        self.titleVisibility = .hidden
+        self.titlebarAppearsTransparent = true
+        self.isMovableByWindowBackground = true
+        self.isOpaque = false
+        self.backgroundColor = .clear
         self.level = .floating
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.isReleasedWhenClosed = false
-        self.aspectRatio = NSSize(width: max(1, aspectSize.width), height: max(1, aspectSize.height))
+        self.contentAspectRatio = NSSize(width: max(1, aspectSize.width), height: max(1, aspectSize.height))
 
         let container = MetalContainerView(metalLayer: metalLayer)
         self.contentView = container
@@ -39,6 +44,8 @@ private final class MetalContainerView: NSView {
         self.metalLayer.device = MTLCreateSystemDefaultDevice()
         self.metalLayer.pixelFormat = .bgra8Unorm
         self.metalLayer.framebufferOnly = false
+        self.metalLayer.cornerRadius = 10
+        self.metalLayer.masksToBounds = true
         self.metalLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
         self.layer = self.metalLayer
     }

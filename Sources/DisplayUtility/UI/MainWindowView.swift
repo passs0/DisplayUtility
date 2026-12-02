@@ -383,63 +383,67 @@ struct MainWindowView: View {
     }
 
     private func resolutionThumbnailStrip(for display: DisplayInfo) -> some View {
-        let preferred = uniqueResolutionModes(for: display)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(preferred) { mode in
-                    let isCurrent = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
-                    Button {
-                        appState.displayManager.applyDisplayMode(mode, for: display.id)
-                    } label: {
-                        VStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.secondary.opacity(0.12))
-                                .frame(width: 78, height: 48)
-                                .overlay(
-                                    VStack(spacing: 2) {
-                                        Text("Aa")
-                                            .font(.system(size: mode.width < 1500 ? 18 : (mode.width > 2200 ? 11 : 14), weight: .medium))
-                                        if mode.isHiDPI {
-                                            Text("HiDPI")
-                                                .font(.system(size: 8, weight: .semibold))
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                    }
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .strokeBorder(isCurrent ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isCurrent ? 2 : 1)
-                                )
+        let presets = representativeResolutionModes(for: display)
+        return HStack(spacing: 12) {
+            ForEach(Array(presets.enumerated()), id: \.element.id) { index, mode in
+                let isCurrent = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
+                let t = presets.count > 1 ? Double(index) / Double(presets.count - 1) : 0.5
+                let fontSize = 20.0 - (t * 10.0) // 20pt (Larger Text) -> 10pt (More Space)
 
-                            Text(mode.resolutionLabel)
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(isCurrent ? .primary : .secondary)
-                        }
+                Button {
+                    appState.displayManager.applyDisplayMode(mode, for: display.id)
+                } label: {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.secondary.opacity(0.12))
+                            .frame(width: 84, height: 52)
+                            .overlay(
+                                Text("Aa")
+                                    .font(.system(size: fontSize, weight: .medium))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(isCurrent ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isCurrent ? 2 : 1)
+                            )
+
+                        Text(presetCaption(index: index, count: presets.count, mode: mode))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(isCurrent ? .primary : .secondary)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.plain)
             }
-            .padding(.vertical, 4)
         }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.vertical, 4)
     }
 
-    private func uniqueResolutionModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
-        var seen = Set<String>()
-        var result: [DisplayModeDescriptor] = []
-        // Prefer HiDPI modes first when deduplicating by logical resolution.
+    private func presetCaption(index: Int, count: Int, mode: DisplayModeDescriptor) -> String {
+        if count >= 3 && index == 0 { return "Larger Text" }
+        if count >= 3 && index == count - 1 { return "More Space" }
+        return mode.resolutionLabel
+    }
+
+    private func representativeResolutionModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
+        // Deduplicate by width (eliminates notch-height variants like 1024x665 vs 1024x640), preferring HiDPI.
+        var byWidth: [Int: DisplayModeDescriptor] = [:]
         let sorted = display.availableModes.sorted { lhs, rhs in
-            if lhs.width != rhs.width { return lhs.width < rhs.width }
             if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
-            return lhs.refreshRate > rhs.refreshRate
+            if lhs.refreshRate != rhs.refreshRate { return lhs.refreshRate > rhs.refreshRate }
+            return lhs.height > rhs.height
         }
-        for mode in sorted {
-            let key = "\(mode.width)x\(mode.height)"
-            if !seen.contains(key) {
-                seen.insert(key)
-                result.append(mode)
-            }
+        for mode in sorted where byWidth[mode.width] == nil {
+            byWidth[mode.width] = mode
         }
-        return Array(result.prefix(6))
+
+        let ordered = byWidth.values.sorted { $0.width < $1.width }
+        guard ordered.count > 5 else { return ordered }
+
+        // Pick 5 evenly-spaced presets from Larger Text to More Space.
+        return (0..<5).map { i in
+            let idx = Int((Double(i) / 4.0 * Double(ordered.count - 1)).rounded())
+            return ordered[idx]
+        }
     }
 
     // MARK: - Arrangement Pane
