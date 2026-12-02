@@ -58,24 +58,14 @@ final class BrightnessController {
     func applyGammaDimming(factor: Double, displayID: CGDirectDisplayID) {
         // Keep a safe 35% floor so software dimming never blacks out a display.
         let clamped = Float(max(0.35, min(1.0, factor)))
-        if clamped >= 0.995 {
-            CGDisplayRestoreColorSyncSettings()
-            return
-        }
+        let effectiveScale: Float = clamped >= 0.995 ? 1.0 : clamped
 
         let tableSize = 256
-        var red = [CGGammaValue](repeating: 0, count: tableSize)
-        var green = [CGGammaValue](repeating: 0, count: tableSize)
-        var blue = [CGGammaValue](repeating: 0, count: tableSize)
-
+        var table = [CGGammaValue](repeating: 0, count: tableSize)
         for i in 0..<tableSize {
-            let linear = Float(i) / Float(tableSize - 1)
-            let scaled = linear * clamped
-            red[i] = scaled
-            green[i] = scaled
-            blue[i] = scaled
+            table[i] = (Float(i) / Float(tableSize - 1)) * effectiveScale
         }
 
-        CGSetDisplayTransferByTable(displayID, UInt32(tableSize), &red, &green, &blue)
+        CGSetDisplayTransferByTable(displayID, UInt32(tableSize), &table, &table, &table)
     }
 }

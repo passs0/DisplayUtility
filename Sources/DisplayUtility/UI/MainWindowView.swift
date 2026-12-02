@@ -801,7 +801,17 @@ struct MainWindowView: View {
                     }
                 LabeledContent("External Brightness", value: "⌥⌘↑ / ⌥⌘↓ (or F1 / F2 on external)")
                 LabeledContent("External DDC Volume", value: "⌥⌘→ / ⌥⌘←")
-                if !appState.hotkeyOSDService.hasAccessibilityPermission {
+                LabeledContent("F1 / F2 Interception") {
+                    HStack(spacing: 6) {
+                        let active = appState.hotkeyOSDService.isAccessibilityGranted && appState.hotkeyOSDService.isMediaKeyTapActive
+                        Circle()
+                            .fill(active ? Color.green : Color.orange)
+                            .frame(width: 8, height: 8)
+                        Text(active ? "Active" : (appState.hotkeyOSDService.isAccessibilityGranted ? "Restart to Activate" : "Needs Accessibility Permission"))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if !appState.hotkeyOSDService.isAccessibilityGranted {
                     HStack {
                         Text("Grant Accessibility permission to use F1/F2 on external monitors.")
                             .font(.caption)

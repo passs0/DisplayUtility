@@ -230,6 +230,7 @@ extension StreamManager: NSWindowDelegate {
                 self?.stream = nil
             }
             self?.activeMetalLayer = nil
+            self?.previewWindow = nil
             self?.isStreaming = false
             self?.activeTargetTitle = nil
         }

@@ -51,12 +51,13 @@ final class EDROverlayService {
             window.setFrame(screen.frame, display: true)
         } else {
             window = NSWindow(
-                contentRect: screen.frame,
+                contentRect: NSRect(origin: .zero, size: screen.frame.size),
                 styleMask: .borderless,
                 backing: .buffered,
                 defer: false,
                 screen: screen
             )
+            window.setFrame(screen.frame, display: false)
             window.isOpaque = false
             window.backgroundColor = .clear
             window.ignoresMouseEvents = true

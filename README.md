@@ -32,7 +32,7 @@
 
 ## Install
 
-Download **`Display-Utility-v0.9.20.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
+Download **`Display-Utility-v0.9.21.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
 
 Or build from source:
 ```zsh

@@ -1,27 +1,34 @@
 import AppKit
 import ApplicationServices
 import Carbon
+import Observation
 import SwiftUI
 
 /// Registers global Carbon hotkeys (Option+Command+Arrows) and intercepts F1/F2 brightness keys
 /// when the cursor is on an external monitor, showing a native macOS OSD HUD.
 @MainActor
+@Observable
 final class HotkeyOSDService {
     var onAdjustExternalBrightness: ((Double) -> (name: String, value: Double)?)?
     var onAdjustExternalVolume: ((Int) -> (name: String, value: Double, muted: Bool)?)?
 
-    private var hotKeyRefs: [EventHotKeyRef] = []
-    private var eventHandlerRef: EventHandlerRef?
-    private var mediaKeyTap: CFMachPort?
-    private var mediaKeySource: CFRunLoopSource?
-    private var osdPanel: NSPanel?
-    private var hideWorkItem: DispatchWorkItem?
-    private var hasPromptedThisSession = false
+    private(set) var isAccessibilityGranted: Bool = AXIsProcessTrusted()
+    private(set) var isMediaKeyTapActive: Bool = false
 
-    private static weak var sharedInstance: HotkeyOSDService?
+    @ObservationIgnored private var hotKeyRefs: [EventHotKeyRef] = []
+    @ObservationIgnored private var eventHandlerRef: EventHandlerRef?
+    @ObservationIgnored private var mediaKeyTap: CFMachPort?
+    @ObservationIgnored private var mediaKeySource: CFRunLoopSource?
+    @ObservationIgnored private var osdPanel: NSPanel?
+    @ObservationIgnored private var hideWorkItem: DispatchWorkItem?
+    @ObservationIgnored private var hasPromptedThisSession = false
+
+    @ObservationIgnored private static weak var sharedInstance: HotkeyOSDService?
 
     var hasAccessibilityPermission: Bool {
-        AXIsProcessTrusted()
+        let trusted = AXIsProcessTrusted()
+        isAccessibilityGranted = trusted
+        return trusted
     }
 
     func requestAccessibilityPermission(showFallbackAlert: Bool = false) {
@@ -53,7 +60,12 @@ final class HotkeyOSDService {
     }
 
     func startMediaKeyTapIfTrusted() {
-        guard mediaKeyTap == nil, AXIsProcessTrusted() else { return }
+        let trusted = AXIsProcessTrusted()
+        isAccessibilityGranted = trusted
+        guard mediaKeyTap == nil, trusted else {
+            isMediaKeyTapActive = (mediaKeyTap != nil)
+            return
+        }
         Self.sharedInstance = self
 
         let mask = CGEventMask(1 << 14) // NX_SYSDEFINED
@@ -119,6 +131,7 @@ final class HotkeyOSDService {
             CGEvent.tapEnable(tap: tap, enable: true)
             mediaKeyTap = tap
             mediaKeySource = source
+            isMediaKeyTapActive = true
         }
     }
 
@@ -131,6 +144,7 @@ final class HotkeyOSDService {
             CFMachPortInvalidate(tap)
             mediaKeyTap = nil
         }
+        isMediaKeyTapActive = false
     }
 
     private func adjustExternalBrightnessWithOSD(delta: Double) {
