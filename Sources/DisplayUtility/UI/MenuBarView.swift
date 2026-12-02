@@ -4,17 +4,17 @@ import SwiftUI
 
 struct MenuBarView: View {
     private enum Submenu: String {
-        case refreshRate
-        case displayModes
-        case colorProfile
-        case pip
-        case virtualScreens
-        case tuning
+        case refreshRate = "Refresh Rate"
+        case displayModes = "Display Mode"
+        case colorProfile = "Color Profile"
+        case pip = "Picture in Picture"
+        case virtualScreens = "Virtual Screens"
+        case tuning = "Tuning & Automation"
     }
 
     @Bindable var appState: AppState
     @Environment(\.openWindow) private var openWindow
-    @State private var expandedSubmenu: Submenu?
+    @State private var activeSubmenu: Submenu?
     @State private var selectedDisplayID: CGDirectDisplayID?
 
     private var activeDisplay: DisplayInfo? {
@@ -23,19 +23,22 @@ struct MenuBarView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            if let submenu = activeSubmenu {
+                submenuHeader(submenu)
+                submenuContent(submenu)
+            } else {
                 headerSection
                 controlCenterToggles
                 displaysSection
                 submenusSection
-                Divider()
-                footerSection
             }
-            .padding(14)
+            Divider()
+            footerSection
         }
+        .padding(14)
         .frame(width: 345)
-        .frame(maxHeight: 680)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             if selectedDisplayID == nil {
                 selectedDisplayID = appState.displayManager.displays.first?.id
@@ -56,6 +59,30 @@ struct MenuBarView: View {
                     .padding(.vertical, 3)
                     .appleGlassSurface(in: Capsule())
             }
+        }
+    }
+
+    private func submenuHeader(_ submenu: Submenu) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                withAnimation(.snappy(duration: 0.18)) {
+                    activeSubmenu = nil
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.caption.weight(.semibold))
+                    Text("Displays")
+                        .font(.subheadline)
+                }
+                .foregroundStyle(Color.accentColor)
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Text(submenu.rawValue)
+                .font(.subheadline.weight(.semibold))
         }
     }
 
@@ -241,24 +268,125 @@ struct MenuBarView: View {
         }
     }
 
-    // MARK: - Interactive Expandable Submenus
+    // MARK: - Submenu Navigation Rows
 
     private var submenusSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let display = activeDisplay {
                 let rateModes = appState.displayManager.refreshRateModes(for: display)
                 if rateModes.count > 1, let current = display.currentMode {
-                    submenuRow(
+                    submenuTrigger(
                         id: .refreshRate,
-                        title: "Refresh Rate",
                         badge: DisplayModeDescriptor.formatRefreshRate(current.refreshRate, isBuiltIn: display.isBuiltIn),
                         systemImage: "gauge.with.needle"
-                    ) {
+                    )
+                }
+
+                submenuTrigger(
+                    id: .displayModes,
+                    badge: display.currentMode?.resolutionLabel ?? "",
+                    systemImage: "rectangle.on.rectangle"
+                )
+
+                submenuTrigger(
+                    id: .colorProfile,
+                    badge: "",
+                    systemImage: "paintpalette"
+                )
+            }
+
+            submenuTrigger(
+                id: .pip,
+                badge: appState.streamManager.isStreaming ? "Live" : "",
+                systemImage: "pip"
+            )
+
+            submenuTrigger(
+                id: .virtualScreens,
+                badge: appState.virtualDisplayService.activeDisplays.isEmpty ? "" : "\(appState.virtualDisplayService.activeDisplays.count)",
+                systemImage: "plus.rectangle.on.rectangle"
+            )
+
+            submenuTrigger(
+                id: .tuning,
+                badge: "",
+                systemImage: "slider.horizontal.3"
+            )
+        }
+    }
+
+    private func submenuTrigger(id: Submenu, badge: String, systemImage: String) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.18)) {
+                activeSubmenu = id
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
+                Text(id.rawValue)
+                    .font(.subheadline)
+                Spacer()
+                if !badge.isEmpty {
+                    Text(badge)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous), interactive: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Submenu Detail Pages
+
+    @ViewBuilder
+    private func submenuContent(_ submenu: Submenu) -> some View {
+        switch submenu {
+        case .refreshRate:
+            if let display = activeDisplay, let current = display.currentMode {
+                let rateModes = appState.displayManager.refreshRateModes(for: display)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(rateModes) { mode in
+                        let selected = abs(mode.refreshRate - current.refreshRate) < 0.02
+                        submenuOptionButton(
+                            label: DisplayModeDescriptor.formatRefreshRate(mode.refreshRate, isBuiltIn: display.isBuiltIn),
+                            isSelected: selected
+                        ) {
+                            appState.displayManager.applyDisplayMode(mode, for: display.id)
+                        }
+                    }
+                }
+                .padding(10)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+        case .displayModes:
+            if let display = activeDisplay {
+                VStack(alignment: .leading, spacing: 6) {
+                    if appState.displayManager.hasNotchVariants(for: display) {
+                        Toggle("Include Notch Area", isOn: Binding(
+                            get: { appState.displayManager.isNotchAreaIncluded(for: display) },
+                            set: { appState.displayManager.setNotchAreaIncluded($0, for: display.id) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .font(.subheadline)
+                        Divider()
+                    }
+                    ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
-                            ForEach(rateModes) { mode in
-                                let selected = abs(mode.refreshRate - current.refreshRate) < 0.02
+                            ForEach(appState.displayManager.uniqueLogicalModes(for: display).reversed()) { mode in
+                                let selected = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
                                 submenuOptionButton(
-                                    label: DisplayModeDescriptor.formatRefreshRate(mode.refreshRate, isBuiltIn: display.isBuiltIn),
+                                    label: mode.isHiDPI ? "\(mode.resolutionLabel) · HiDPI" : mode.resolutionLabel,
                                     isSelected: selected
                                 ) {
                                     appState.displayManager.applyDisplayMode(mode, for: display.id)
@@ -266,44 +394,16 @@ struct MenuBarView: View {
                             }
                         }
                     }
+                    .frame(height: 220)
                 }
+                .padding(10)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
 
-                submenuRow(
-                    id: .displayModes,
-                    title: "Display Mode",
-                    badge: display.currentMode?.resolutionLabel ?? "",
-                    systemImage: "rectangle.on.rectangle"
-                ) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if appState.displayManager.hasNotchVariants(for: display) {
-                            Toggle("Include Notch Area", isOn: Binding(
-                                get: { appState.displayManager.isNotchAreaIncluded(for: display) },
-                                set: { appState.displayManager.setNotchAreaIncluded($0, for: display.id) }
-                            ))
-                            .toggleStyle(.switch)
-                            .controlSize(.mini)
-                            .font(.caption)
-                            .padding(.bottom, 4)
-                        }
-                        ForEach(appState.displayManager.uniqueLogicalModes(for: display).reversed()) { mode in
-                            let selected = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
-                            submenuOptionButton(
-                                label: mode.isHiDPI ? "\(mode.resolutionLabel) · HiDPI" : mode.resolutionLabel,
-                                isSelected: selected
-                            ) {
-                                appState.displayManager.applyDisplayMode(mode, for: display.id)
-                            }
-                        }
-                    }
-                }
-
-                submenuRow(
-                    id: .colorProfile,
-                    title: "Color Profile",
-                    badge: "",
-                    systemImage: "paintpalette"
-                ) {
-                    let currentURL = appState.colorProfileService.currentProfileURL(for: display.id)
+        case .colorProfile:
+            if let display = activeDisplay {
+                let currentURL = appState.colorProfileService.currentProfileURL(for: display.id)
+                ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         submenuOptionButton(label: "Display Default", isSelected: currentURL == nil) {
                             appState.colorProfileService.setProfile(nil, for: display.id)
@@ -315,64 +415,69 @@ struct MenuBarView: View {
                         }
                     }
                 }
+                .frame(height: 220)
+                .padding(10)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
-            submenuRow(
-                id: .pip,
-                title: "Picture in Picture",
-                badge: appState.streamManager.isStreaming ? "Live" : "",
-                systemImage: "pip"
-            ) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if appState.streamManager.isStreaming {
-                        HStack {
-                            Text("Streaming: \(appState.streamManager.activeTargetTitle ?? "Active")")
+        case .pip:
+            VStack(alignment: .leading, spacing: 8) {
+                if appState.streamManager.isStreaming {
+                    HStack {
+                        Text("Streaming: \(appState.streamManager.activeTargetTitle ?? "Active")")
+                            .font(.caption.weight(.medium))
+                            .lineLimit(1)
+                        Spacer()
+                        Button("Stop") {
+                            Task { await appState.streamManager.stopStreaming() }
+                        }
+                        .controlSize(.small)
+                    }
+                    Divider()
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(appState.streamManager.availableTargets.prefix(12)) { target in
+                            submenuOptionButton(label: "\(target.title) (\(target.subtitle))", isSelected: false) {
+                                Task { await appState.streamManager.startStreaming(target: target) }
+                            }
+                        }
+                        if appState.streamManager.availableTargets.isEmpty {
+                            Text("Loading targets…")
                                 .font(.caption)
-                                .lineLimit(1)
-                            Spacer()
-                            Button("Stop") {
-                                Task { await appState.streamManager.stopStreaming() }
-                            }
-                            .controlSize(.mini)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    ForEach(appState.streamManager.availableTargets.prefix(8)) { target in
-                        submenuOptionButton(label: "\(target.title) (\(target.subtitle))", isSelected: false) {
-                            Task { await appState.streamManager.startStreaming(target: target) }
-                        }
-                    }
-                    if appState.streamManager.availableTargets.isEmpty {
-                        Text("Loading targets…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
-                .task {
-                    await appState.streamManager.refreshTargets()
-                }
+                .frame(height: 200)
+            }
+            .padding(10)
+            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .task {
+                await appState.streamManager.refreshTargets()
             }
 
-            submenuRow(
-                id: .virtualScreens,
-                title: "Virtual Screens",
-                badge: appState.virtualDisplayService.activeDisplays.isEmpty ? "" : "\(appState.virtualDisplayService.activeDisplays.count)",
-                systemImage: "plus.rectangle.on.rectangle"
-            ) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        ForEach([(1920, 1080, "1080p"), (2560, 1440, "1440p"), (3840, 2160, "4K")], id: \.2) { w, h, label in
-                            Button("+ \(label)") {
-                                _ = appState.virtualDisplayService.createVirtualDisplay(
-                                    name: "Virtual \(label)",
-                                    width: w,
-                                    height: h,
-                                    hiDPI: true
-                                )
-                                appState.displayManager.refreshDisplays()
-                            }
-                            .controlSize(.mini)
+        case .virtualScreens:
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach([(1920, 1080, "1080p"), (2560, 1440, "1440p"), (3840, 2160, "4K")], id: \.2) { w, h, label in
+                        Button("+ \(label)") {
+                            _ = appState.virtualDisplayService.createVirtualDisplay(
+                                name: "Virtual \(label)",
+                                width: w,
+                                height: h,
+                                hiDPI: true
+                            )
+                            appState.displayManager.refreshDisplays()
                         }
+                        .controlSize(.small)
                     }
+                }
+                if appState.virtualDisplayService.activeDisplays.isEmpty {
+                    Text("No active virtual displays.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
                     ForEach(appState.virtualDisplayService.activeDisplays) { vDisplay in
                         HStack {
                             Text("\(vDisplay.name) (\(vDisplay.width)×\(vDisplay.height))")
@@ -386,108 +491,60 @@ struct MenuBarView: View {
                                 appState.displayManager.refreshDisplays()
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.caption2)
+                                    .font(.caption)
                             }
                             .buttonStyle(.borderless)
                         }
                     }
                 }
             }
+            .padding(10)
+            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            submenuRow(
-                id: .tuning,
-                title: "Tuning & Automation",
-                badge: "",
-                systemImage: "slider.horizontal.3"
-            ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    compactSlider(
-                        label: "Min Bright",
-                        value: $appState.settings.ambientMinBrightness,
-                        range: 0.05...0.8,
-                        formatted: "\(Int((appState.settings.ambientMinBrightness * 100).rounded()))%"
-                    )
-                    compactSlider(
-                        label: "Max Bright",
-                        value: $appState.settings.ambientMaxBrightness,
-                        range: 0.2...1.0,
-                        formatted: "\(Int((appState.settings.ambientMaxBrightness * 100).rounded()))%"
-                    )
-                    compactSlider(
-                        label: "Theme Lux",
-                        value: $appState.settings.appearanceDarkThresholdLux,
-                        range: 5...200,
-                        formatted: "\(Int(appState.settings.appearanceDarkThresholdLux.rounded())) lx"
-                    )
-                    compactSlider(
-                        label: "Theme Delay",
-                        value: $appState.settings.appearanceDebounceSeconds,
-                        range: 1...15,
-                        formatted: "\(Int(appState.settings.appearanceDebounceSeconds.rounded())) s"
-                    )
-                    Divider()
-                    HStack {
-                        Toggle("Protect Config", isOn: $appState.settings.configProtectionEnabled)
-                            .onChange(of: appState.settings.configProtectionEnabled) { _, enabled in
-                                if enabled { appState.saveProtectedConfiguration() }
-                            }
-                        Spacer()
-                        Toggle("Hotkeys", isOn: $appState.settings.globalHotkeysEnabled)
-                            .onChange(of: appState.settings.globalHotkeysEnabled) { _, _ in
-                                appState.syncHotkeySetting()
-                            }
-                    }
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.caption)
-                }
-            }
-        }
-    }
-
-    private func submenuRow<Content: View>(
-        id: Submenu,
-        title: String,
-        badge: String,
-        systemImage: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        let isExpanded = expandedSubmenu == id
-        return VStack(alignment: .leading, spacing: 6) {
-            Button {
-                withAnimation(.snappy(duration: 0.2)) {
-                    expandedSubmenu = isExpanded ? nil : id
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: systemImage)
-                        .font(.caption)
-                        .foregroundStyle(isExpanded ? Color.accentColor : .secondary)
-                        .frame(width: 16)
-                    Text(title)
-                        .font(.subheadline)
+        case .tuning:
+            VStack(alignment: .leading, spacing: 8) {
+                compactSlider(
+                    label: "Min Bright",
+                    value: $appState.settings.ambientMinBrightness,
+                    range: 0.05...0.8,
+                    formatted: "\(Int((appState.settings.ambientMinBrightness * 100).rounded()))%"
+                )
+                compactSlider(
+                    label: "Max Bright",
+                    value: $appState.settings.ambientMaxBrightness,
+                    range: 0.2...1.0,
+                    formatted: "\(Int((appState.settings.ambientMaxBrightness * 100).rounded()))%"
+                )
+                compactSlider(
+                    label: "Theme Lux",
+                    value: $appState.settings.appearanceDarkThresholdLux,
+                    range: 5...200,
+                    formatted: "\(Int(appState.settings.appearanceDarkThresholdLux.rounded())) lx"
+                )
+                compactSlider(
+                    label: "Theme Delay",
+                    value: $appState.settings.appearanceDebounceSeconds,
+                    range: 1...15,
+                    formatted: "\(Int(appState.settings.appearanceDebounceSeconds.rounded())) s"
+                )
+                Divider()
+                HStack {
+                    Toggle("Protect Config", isOn: $appState.settings.configProtectionEnabled)
+                        .onChange(of: appState.settings.configProtectionEnabled) { _, enabled in
+                            if enabled { appState.saveProtectedConfiguration() }
+                        }
                     Spacer()
-                    if !badge.isEmpty {
-                        Text(badge)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                    Toggle("Hotkeys", isOn: $appState.settings.globalHotkeysEnabled)
+                        .onChange(of: appState.settings.globalHotkeysEnabled) { _, _ in
+                            appState.syncHotkeySetting()
+                        }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous), interactive: true)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .font(.caption)
             }
-            .buttonStyle(.plain)
-
-            if isExpanded {
-                content()
-                    .padding(10)
-                    .appleGlassSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+            .padding(10)
+            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
@@ -502,7 +559,7 @@ struct MenuBarView: View {
                     .lineLimit(1)
                 Spacer()
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
