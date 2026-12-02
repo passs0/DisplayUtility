@@ -293,7 +293,7 @@ final class DisplayManager {
         for mode in rawModes where mode.isUsableForDesktopGUI() {
             let isHiDPI = mode.pixelWidth > mode.width
             let hz = mode.refreshRate
-            let key = "\(mode.width)x\(mode.height)@\(Int(hz.rounded()))-\(isHiDPI)"
+            let key = "\(mode.width)x\(mode.height)@\(String(format: "%.2f", hz))-\(isHiDPI)"
             guard !seen.contains(key) else { continue }
             seen.insert(key)
 
@@ -324,9 +324,16 @@ final class DisplayManager {
         return modes.first(where: {
             $0.width == cgMode.width &&
             $0.height == cgMode.height &&
-            abs($0.refreshRate - cgMode.refreshRate) < 0.5 &&
+            abs($0.refreshRate - cgMode.refreshRate) < 0.02 &&
             $0.isHiDPI == (cgMode.pixelWidth > cgMode.width)
         })
+    }
+
+    func refreshRateModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
+        guard let current = display.currentMode else { return [] }
+        return display.availableModes
+            .filter { $0.width == current.width && $0.height == current.height && $0.isHiDPI == current.isHiDPI && $0.refreshRate > 0 }
+            .sorted { $0.refreshRate > $1.refreshRate }
     }
 
     private func registerReconfigurationCallback() {

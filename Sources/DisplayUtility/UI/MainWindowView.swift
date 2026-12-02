@@ -229,20 +229,15 @@ struct MainWindowView: View {
                     }
                 }
 
-                let refreshRates = Array(Set(display.availableModes.map { Int($0.refreshRate.rounded()) })).filter { $0 > 0 }.sorted(by: >)
-                if refreshRates.count > 1, let current = display.currentMode {
+                let rateModes = appState.displayManager.refreshRateModes(for: display)
+                if rateModes.count > 1, let current = display.currentMode {
                     Picker("Refresh rate", selection: Binding(
-                        get: { Int(current.refreshRate.rounded()) },
-                        set: { hz in
-                            if let match = display.availableModes.first(where: {
-                                $0.width == current.width && $0.height == current.height && Int($0.refreshRate.rounded()) == hz
-                            }) {
-                                appState.displayManager.applyDisplayMode(match, for: display.id)
-                            }
-                        }
+                        get: { current },
+                        set: { appState.displayManager.applyDisplayMode($0, for: display.id) }
                     )) {
-                        ForEach(refreshRates, id: \.self) { hz in
-                            Text("\(hz) Hertz").tag(hz)
+                        ForEach(rateModes) { mode in
+                            Text(DisplayModeDescriptor.formatRefreshRate(mode.refreshRate, isBuiltIn: display.isBuiltIn))
+                                .tag(mode)
                         }
                     }
                 }

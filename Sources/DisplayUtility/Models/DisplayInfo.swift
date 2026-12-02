@@ -16,8 +16,20 @@ struct DisplayModeDescriptor: Identifiable, Hashable, @unchecked Sendable {
     }
 
     var detailLabel: String {
-        let hz = refreshRate > 0 ? String(format: "%.0f Hz", refreshRate) : "Default"
+        let hz = Self.formatRefreshRate(refreshRate, isBuiltIn: false)
         return isHiDPI ? "\(width) × \(height) (HiDPI) · \(hz)" : "\(width) × \(height) · \(hz)"
+    }
+
+    static func formatRefreshRate(_ rate: Double, isBuiltIn: Bool) -> String {
+        guard rate > 0 else { return "Default" }
+        if isBuiltIn && rate >= 119.5 {
+            return "ProMotion (120 Hz)"
+        }
+        let rounded = rate.rounded()
+        if abs(rate - rounded) < 0.02 {
+            return "\(Int(rounded)) Hz"
+        }
+        return String(format: "%.2f Hz", rate)
     }
 
     static func == (lhs: DisplayModeDescriptor, rhs: DisplayModeDescriptor) -> Bool {
