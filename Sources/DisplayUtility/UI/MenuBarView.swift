@@ -43,8 +43,8 @@ struct MenuBarView: View {
             Divider()
             footerSection
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
         .frame(width: 330)
         .fixedSize(horizontal: false, vertical: true)
         .background(.thickMaterial)
@@ -642,27 +642,45 @@ struct MenuBarView: View {
     }
 
     private var footerSection: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 2) {
             HoverMenuRow {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
             } label: {
-                Text("Display Settings…")
-                    .font(.body)
+                HStack {
+                    Text("Display Settings…")
+                        .font(.system(size: 13))
+                    Spacer()
+                    Text("⌘,")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                }
             }
             .keyboardShortcut(",", modifiers: .command)
 
-            Spacer()
+            HoverMenuRow {
+                Task { await appState.updateService.checkForUpdates(presentIfUpToDate: true) }
+            } label: {
+                Text("Check for Updates…")
+                    .font(.system(size: 13))
+            }
+
+            Divider()
+                .padding(.vertical, 3)
+                .padding(.horizontal, 6)
 
             HoverMenuRow {
                 NSApplication.shared.terminate(nil)
             } label: {
-                Text("Quit")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack {
+                    Text("Quit Display Utility")
+                        .font(.system(size: 13))
+                    Spacer()
+                    Text("⌘Q")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                }
             }
-            .frame(width: 56)
             .keyboardShortcut("q", modifiers: .command)
         }
     }
@@ -676,12 +694,12 @@ private struct HoverMenuRow<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .padding(.horizontal, 6)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.09) : Color.clear)
                 )
                 .contentShape(Rectangle())
         }

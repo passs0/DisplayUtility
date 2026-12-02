@@ -18,7 +18,7 @@ final class UpdateService {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    func checkForUpdates() async {
+    func checkForUpdates(presentIfUpToDate: Bool = false) async {
         guard !isChecking,
               let url = URL(string: "https://api.github.com/repos/passs0/DisplayUtility/releases/latest") else {
             return
@@ -29,8 +29,9 @@ final class UpdateService {
         defer { isChecking = false }
 
         do {
-            var request = URLRequest(url: url)
+            var request = URLRequest(url: url, timeoutInterval: 10)
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            request.setValue("Display Utility", forHTTPHeaderField: "User-Agent")
             let (data, _) = try await URLSession.shared.data(for: request)
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             let latest = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
@@ -38,9 +39,9 @@ final class UpdateService {
             if isNewerVersion(latest, than: currentVersion), let releaseURL = URL(string: release.html_url) {
                 statusMessage = "Update available: v\(latest)"
                 let alert = NSAlert()
-                alert.messageText = "Display Utility v\(latest) Available"
-                alert.informativeText = "You are currently running v\(currentVersion). Would you like to open the release page to download the update?"
-                alert.addButton(withTitle: "Download…")
+                alert.messageText = "A new version of Display Utility is available."
+                alert.informativeText = "Display Utility \(latest) is available — you have \(currentVersion)."
+                alert.addButton(withTitle: "Download")
                 alert.addButton(withTitle: "Later")
                 NSApp.activate(ignoringOtherApps: true)
                 if alert.runModal() == .alertFirstButtonReturn {
@@ -48,9 +49,26 @@ final class UpdateService {
                 }
             } else {
                 statusMessage = "Up to date (v\(currentVersion))"
+                if presentIfUpToDate {
+                    let alert = NSAlert()
+                    alert.messageText = "You’re up to date."
+                    alert.informativeText = "Display Utility \(currentVersion) is currently the newest version available."
+                    alert.addButton(withTitle: "OK")
+                    NSApp.activate(ignoringOtherApps: true)
+                    alert.runModal()
+                }
             }
         } catch {
             statusMessage = "Unable to check for updates"
+            if presentIfUpToDate {
+                let alert = NSAlert()
+                alert.messageText = "Unable to Check for Updates"
+                alert.informativeText = error.localizedDescription
+                alert.alertStyle = .warning
+                alert.addButton(withTitle: "OK")
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
         }
     }
 

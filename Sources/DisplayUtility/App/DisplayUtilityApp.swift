@@ -23,6 +23,10 @@ struct DisplayUtilityApp: App {
                     NSApp.activate(ignoringOtherApps: true)
                     NSApp.orderFrontStandardAboutPanel(nil)
                 }
+
+                Button("Check for Updates…") {
+                    Task { await appState.updateService.checkForUpdates(presentIfUpToDate: true) }
+                }
             }
             CommandMenu("Navigate") {
                 Button("Displays") { appState.selectedTab = .displays }
