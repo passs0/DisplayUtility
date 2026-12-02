@@ -16,6 +16,7 @@ final class HotkeyOSDService {
     private var mediaKeySource: CFRunLoopSource?
     private var osdPanel: NSPanel?
     private var hideWorkItem: DispatchWorkItem?
+    private var hasPromptedThisSession = false
 
     private static weak var sharedInstance: HotkeyOSDService?
 
@@ -23,9 +24,22 @@ final class HotkeyOSDService {
         AXIsProcessTrusted()
     }
 
-    func requestAccessibilityPermission() {
+    func requestAccessibilityPermission(showFallbackAlert: Bool = false) {
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(opts)
+        let trusted = AXIsProcessTrustedWithOptions(opts)
+        if !trusted && showFallbackAlert && !hasPromptedThisSession {
+            hasPromptedThisSession = true
+            let alert = NSAlert()
+            alert.messageText = "Accessibility Permission Required"
+            alert.informativeText = "Display Utility needs Accessibility permission to intercept F1/F2 brightness keys when your cursor is on an external monitor."
+            alert.addButton(withTitle: "Open Privacy Settings…")
+            alert.addButton(withTitle: "Not Now")
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn,
+               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                NSWorkspace.shared.open(url)
+            }
+        }
     }
 
     func setEnabled(_ enabled: Bool) {

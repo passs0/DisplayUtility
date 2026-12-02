@@ -50,7 +50,10 @@ final class AppState {
 
     func syncHotkeySetting() {
         if settings.globalHotkeysEnabled && !hotkeyOSDService.hasAccessibilityPermission {
-            hotkeyOSDService.requestAccessibilityPermission()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self, self.settings.globalHotkeysEnabled, !self.hotkeyOSDService.hasAccessibilityPermission else { return }
+                self.hotkeyOSDService.requestAccessibilityPermission(showFallbackAlert: true)
+            }
         }
         hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
     }
@@ -91,7 +94,10 @@ final class AppState {
         }
 
         if settings.globalHotkeysEnabled && !hotkeyOSDService.hasAccessibilityPermission {
-            hotkeyOSDService.requestAccessibilityPermission()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self, self.settings.globalHotkeysEnabled, !self.hotkeyOSDService.hasAccessibilityPermission else { return }
+                self.hotkeyOSDService.requestAccessibilityPermission(showFallbackAlert: true)
+            }
         }
         hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
     }
