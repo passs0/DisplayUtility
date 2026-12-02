@@ -4,10 +4,17 @@ import SwiftUI
 @main
 struct DisplayUtilityApp: App {
     @State private var appState = AppState()
+    @State private var isMenuBarOpen = false
 
     var body: some Scene {
-        MenuBarExtra("Display Utility", systemImage: "display.2") {
+        MenuBarExtra {
             MenuBarView(appState: appState)
+                .onAppear { isMenuBarOpen = true }
+                .onDisappear { isMenuBarOpen = false }
+        } label: {
+            Image(systemName: "display")
+                .symbolRenderingMode(isMenuBarOpen ? .hierarchical : .monochrome)
+                .accessibilityLabel("Display Utility")
         }
         .menuBarExtraStyle(.window)
 
@@ -22,10 +29,6 @@ struct DisplayUtilityApp: App {
                 Button("About Display Utility") {
                     NSApp.activate(ignoringOtherApps: true)
                     NSApp.orderFrontStandardAboutPanel(nil)
-                }
-
-                Button("Check for Updates…") {
-                    Task { await appState.updateService.checkForUpdates(presentIfUpToDate: true) }
                 }
             }
             CommandMenu("Navigate") {
