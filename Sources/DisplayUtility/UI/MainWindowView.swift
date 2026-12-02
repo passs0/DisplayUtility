@@ -797,8 +797,23 @@ struct MainWindowView: View {
                     .onChange(of: appState.settings.globalHotkeysEnabled) { _, _ in
                         appState.syncHotkeySetting()
                     }
-                LabeledContent("External Brightness", value: "⌥⌘↑ / ⌥⌘↓")
+                LabeledContent("External Brightness", value: "⌥⌘↑ / ⌥⌘↓ (or F1 / F2 on external)")
                 LabeledContent("External DDC Volume", value: "⌥⌘→ / ⌥⌘←")
+                if !appState.hotkeyOSDService.hasAccessibilityPermission {
+                    HStack {
+                        Text("Grant Accessibility permission to use F1/F2 on external monitors.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Grant Accessibility…") {
+                            appState.hotkeyOSDService.requestAccessibilityPermission()
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                }
             } header: {
                 Text("Keyboard Shortcuts & OSD")
             }

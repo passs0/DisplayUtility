@@ -1,25 +1,123 @@
 import AppKit
+import ApplicationServices
 import Carbon
 import SwiftUI
 
-/// Registers global Carbon hotkeys (Option+Command+Arrows) and displays a native macOS OSD HUD.
+/// Registers global Carbon hotkeys (Option+Command+Arrows) and intercepts F1/F2 brightness keys
+/// when the cursor is on an external monitor, showing a native macOS OSD HUD.
 @MainActor
 final class HotkeyOSDService {
     var onAdjustExternalBrightness: ((Double) -> (name: String, value: Double)?)?
     var onAdjustExternalVolume: ((Int) -> (name: String, value: Double, muted: Bool)?)?
+    var isCursorOnExternalDisplay: (() -> Bool)?
 
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var eventHandlerRef: EventHandlerRef?
+    private var mediaKeyTap: CFMachPort?
+    private var mediaKeySource: CFRunLoopSource?
     private var osdPanel: NSPanel?
     private var hideWorkItem: DispatchWorkItem?
 
     private static weak var sharedInstance: HotkeyOSDService?
 
+    var hasAccessibilityPermission: Bool {
+        AXIsProcessTrusted()
+    }
+
+    func requestAccessibilityPermission() {
+        let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(opts)
+    }
+
     func setEnabled(_ enabled: Bool) {
         if enabled {
             registerHotkeys()
+            startMediaKeyTapIfTrusted()
         } else {
             unregisterHotkeys()
+            stopMediaKeyTap()
+        }
+    }
+
+    func startMediaKeyTapIfTrusted() {
+        guard mediaKeyTap == nil, AXIsProcessTrusted() else { return }
+        Self.sharedInstance = self
+
+        let mask = CGEventMask(1 << 14) // NX_SYSDEFINED
+        let callback: CGEventTapCallBack = { _, type, event, _ in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = HotkeyOSDService.sharedInstance?.mediaKeyTap {
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                }
+                return Unmanaged.passUnretained(event)
+            }
+            guard type.rawValue == 14,
+                  let nsEvent = NSEvent(cgEvent: event),
+                  nsEvent.subtype.rawValue == 8 else {
+                return Unmanaged.passUnretained(event)
+            }
+
+            let data1 = nsEvent.data1
+            let keyCode = (data1 & 0xFFFF0000) >> 16
+            let keyFlags = data1 & 0x0000FFFF
+            let keyState = (keyFlags & 0xFF00) >> 8
+            let isDown = (keyState == 0x0A)
+
+            // NX_KEYTYPE_BRIGHTNESS_UP = 2, NX_KEYTYPE_BRIGHTNESS_DOWN = 3
+            guard keyCode == 2 || keyCode == 3 else {
+                return Unmanaged.passUnretained(event)
+            }
+
+            let onExternal = MainActor.assumeIsolated {
+                HotkeyOSDService.sharedInstance?.isCursorOnExternalDisplay?() ?? false
+            }
+            guard onExternal else {
+                return Unmanaged.passUnretained(event)
+            }
+
+            if isDown {
+                let delta = (keyCode == 2) ? 0.0625 : -0.0625
+                Task { @MainActor in
+                    HotkeyOSDService.sharedInstance?.adjustExternalBrightnessWithOSD(delta: delta)
+                }
+            }
+            return nil // Consume so macOS does not dim the built-in display
+        }
+
+        if let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: callback,
+            userInfo: nil
+        ) {
+            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            CGEvent.tapEnable(tap: tap, enable: true)
+            mediaKeyTap = tap
+            mediaKeySource = source
+        }
+    }
+
+    private func stopMediaKeyTap() {
+        if let source = mediaKeySource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            mediaKeySource = nil
+        }
+        if let tap = mediaKeyTap {
+            CFMachPortInvalidate(tap)
+            mediaKeyTap = nil
+        }
+    }
+
+    private func adjustExternalBrightnessWithOSD(delta: Double) {
+        if let result = onAdjustExternalBrightness?(delta) {
+            showOSD(
+                symbol: delta >= 0 ? "sun.max.fill" : "sun.min.fill",
+                title: result.name,
+                progress: result.value
+            )
         }
     }
 
@@ -63,7 +161,7 @@ final class HotkeyOSDService {
 
         for binding in bindings {
             var ref: EventHotKeyRef?
-            let hkID = EventHotKeyID(signature: 0x4455544C, id: binding.id) // 'DUTL'
+            let hkID = EventHotKeyID(signature: 0x4455544C, id: binding.id)
             if RegisterEventHotKey(binding.keyCode, modifiers, hkID, GetApplicationEventTarget(), 0, &ref) == noErr,
                let ref {
                 hotKeyRefs.append(ref)
@@ -85,13 +183,9 @@ final class HotkeyOSDService {
     private func handleHotKey(id: UInt32) {
         switch id {
         case 1:
-            if let result = onAdjustExternalBrightness?(0.08) {
-                showOSD(symbol: "sun.max.fill", title: result.name, progress: result.value)
-            }
+            adjustExternalBrightnessWithOSD(delta: 0.08)
         case 2:
-            if let result = onAdjustExternalBrightness?(-0.08) {
-                showOSD(symbol: "sun.min.fill", title: result.name, progress: result.value)
-            }
+            adjustExternalBrightnessWithOSD(delta: -0.08)
         case 3:
             if let result = onAdjustExternalVolume?(8) {
                 showOSD(symbol: "speaker.wave.2.fill", title: result.name, progress: result.value)
@@ -110,16 +204,15 @@ final class HotkeyOSDService {
         let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
             ?? NSScreen.main
             ?? NSScreen.screens.first
-        let glassPad: CGFloat = 20
-        let size = NSSize(width: 240 + glassPad * 2, height: 64 + glassPad * 2)
+        let size = NSSize(width: 240, height: 64)
         let origin: NSPoint
         if let screen {
             origin = NSPoint(
                 x: screen.visibleFrame.midX - size.width / 2,
-                y: screen.visibleFrame.minY + 72 - glassPad
+                y: screen.visibleFrame.minY + 72
             )
         } else {
-            origin = NSPoint(x: 400 - glassPad, y: 120 - glassPad)
+            origin = NSPoint(x: 400, y: 120)
         }
 
         let panel: NSPanel
@@ -138,14 +231,11 @@ final class HotkeyOSDService {
             panel.level = .statusBar
             panel.ignoresMouseEvents = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            panel.hasShadow = false
+            panel.hasShadow = true
             osdPanel = panel
         }
 
-        let hosting = NSHostingView(rootView: OSDHUDView(symbol: symbol, title: title, progress: progress))
-        hosting.wantsLayer = true
-        hosting.layer?.backgroundColor = NSColor.clear.cgColor
-        panel.contentView = hosting
+        panel.contentView = NSHostingView(rootView: OSDHUDView(symbol: symbol, title: title, progress: progress))
         panel.alphaValue = 1.0
         panel.orderFrontRegardless()
 
@@ -197,6 +287,5 @@ private struct OSDHUDView: View {
         .padding(.vertical, 12)
         .frame(width: 240, height: 64)
         .appleGlassSurface(in: Capsule())
-        .padding(20)
     }
 }
