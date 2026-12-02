@@ -483,6 +483,16 @@ struct MenuBarView: View {
                     }
                 }
                 .padding(.horizontal, 8)
+                if !appState.streamManager.hasScreenRecordingPermission && !appState.virtualDisplayService.activeDisplays.isEmpty {
+                    Button("Grant Screen Recording for Live Preview…") {
+                        appState.streamManager.requestPermission()
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .controlSize(.small)
+                    .padding(.horizontal, 8)
+                }
                 if appState.virtualDisplayService.activeDisplays.isEmpty {
                     Text("No active virtual displays.")
                         .font(.subheadline)

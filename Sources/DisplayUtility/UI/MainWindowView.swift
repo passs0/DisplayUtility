@@ -519,6 +519,21 @@ struct MainWindowView: View {
             }
 
             Section("Active Virtual Displays") {
+                if !appState.streamManager.hasScreenRecordingPermission && !appState.virtualDisplayService.activeDisplays.isEmpty {
+                    HStack {
+                        Label("Grant Screen Recording to view live virtual screen windows.", systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("Grant Access…") {
+                            appState.streamManager.requestPermission()
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                }
                 if appState.virtualDisplayService.activeDisplays.isEmpty {
                     Text("No active virtual displays.")
                         .foregroundStyle(.secondary)
