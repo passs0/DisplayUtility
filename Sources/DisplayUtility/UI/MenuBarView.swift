@@ -47,7 +47,7 @@ struct MenuBarView: View {
         .padding(.vertical, 8)
         .frame(width: 330)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.thickMaterial)
+        .background(.clear)
         .onAppear {
             if selectedDisplayID == nil {
                 selectedDisplayID = appState.displayManager.displays.first?.id
