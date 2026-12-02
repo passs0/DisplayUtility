@@ -38,7 +38,7 @@ struct MenuBarView: View {
             footerSection
         }
         .padding(14)
-        .frame(width: 345)
+        .frame(width: 350)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             if selectedDisplayID == nil {
@@ -154,10 +154,10 @@ struct MenuBarView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: display.symbolName)
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                                 Text(display.name)
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.body.weight(.medium))
                                     .lineLimit(1)
                             }
                         }
@@ -183,14 +183,14 @@ struct MenuBarView: View {
                         }
                         if let mode = display.currentMode {
                             Text(mode.resolutionLabel)
-                                .font(.caption2.monospacedDigit())
+                                .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
                     }
 
                     HStack(spacing: 8) {
                         Image(systemName: "sun.max.fill")
-                            .font(.caption2)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Slider(
                             value: Binding(
@@ -201,9 +201,9 @@ struct MenuBarView: View {
                         )
                         .controlSize(.small)
                         Text("\(Int((display.brightness * 100).rounded()))%")
-                            .font(.caption2.monospacedDigit())
+                            .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
-                            .frame(width: 34, alignment: .trailing)
+                            .frame(width: 44, alignment: .trailing)
                     }
 
                     let logicalModes = appState.displayManager.uniqueLogicalModes(for: display)
@@ -211,7 +211,7 @@ struct MenuBarView: View {
                         let currentIdx = logicalModes.firstIndex(where: { $0.width == current.width }) ?? 0
                         HStack(spacing: 8) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Slider(
                                 value: Binding(
@@ -228,10 +228,10 @@ struct MenuBarView: View {
                             )
                             .controlSize(.small)
                             Text("\(String(logicalModes[currentIdx].width))p")
-                                .font(.caption2.monospacedDigit())
+                                .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .frame(width: 44, alignment: .trailing)
+                                .frame(width: 46, alignment: .trailing)
                         }
                     }
 
@@ -241,7 +241,7 @@ struct MenuBarView: View {
                                 appState.displayManager.toggleMute(for: display.id)
                             } label: {
                                 Image(systemName: display.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                    .font(.caption2)
+                                    .font(.subheadline)
                                     .foregroundStyle(display.isMuted ? .red : .secondary)
                             }
                             .buttonStyle(.plain)
@@ -258,9 +258,9 @@ struct MenuBarView: View {
                             .disabled(display.isMuted)
 
                             Text("\(display.ddcVolume)%")
-                                .font(.caption2.monospacedDigit())
+                                .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(width: 34, alignment: .trailing)
+                                .frame(width: 44, alignment: .trailing)
                         }
                     }
                 }
@@ -325,19 +325,19 @@ struct MenuBarView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 16)
-                Text(id.rawValue)
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text(id.rawValue)
+                    .font(.body)
                 Spacer()
                 if !badge.isEmpty {
                     Text(badge)
-                        .font(.caption2)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
         }
@@ -351,7 +351,7 @@ struct MenuBarView: View {
         case .refreshRate:
             if let display = activeDisplay, let current = display.currentMode {
                 let rateModes = appState.displayManager.refreshRateModes(for: display)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(rateModes) { mode in
                         let selected = abs(mode.refreshRate - current.refreshRate) < 0.02
                         submenuOptionButton(
@@ -362,8 +362,6 @@ struct MenuBarView: View {
                         }
                     }
                 }
-                .padding(10)
-                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
         case .displayModes:
@@ -376,11 +374,12 @@ struct MenuBarView: View {
                         ))
                         .toggleStyle(.switch)
                         .controlSize(.small)
-                        .font(.subheadline)
+                        .font(.body)
+                        .padding(.horizontal, 8)
                         Divider()
                     }
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 2) {
                             ForEach(appState.displayManager.uniqueLogicalModes(for: display).reversed()) { mode in
                                 let selected = display.currentMode?.width == mode.width && display.currentMode?.height == mode.height
                                 submenuOptionButton(
@@ -394,15 +393,13 @@ struct MenuBarView: View {
                     }
                     .frame(height: 220)
                 }
-                .padding(10)
-                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
         case .colorProfile:
             if let display = activeDisplay {
                 let currentURL = appState.colorProfileService.currentProfileURL(for: display.id)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         submenuOptionButton(label: "Display Default", isSelected: currentURL == nil) {
                             appState.colorProfileService.setProfile(nil, for: display.id)
                         }
@@ -414,8 +411,6 @@ struct MenuBarView: View {
                     }
                 }
                 .frame(height: 220)
-                .padding(10)
-                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
         case .pip:
@@ -423,7 +418,7 @@ struct MenuBarView: View {
                 if appState.streamManager.isStreaming {
                     HStack {
                         Text("Streaming: \(appState.streamManager.activeTargetTitle ?? "Active")")
-                            .font(.caption.weight(.medium))
+                            .font(.subheadline.weight(.medium))
                             .lineLimit(1)
                         Spacer()
                         Button("Stop") {
@@ -431,10 +426,11 @@ struct MenuBarView: View {
                         }
                         .controlSize(.small)
                     }
+                    .padding(.horizontal, 8)
                     Divider()
                 }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         ForEach(appState.streamManager.availableTargets.prefix(12)) { target in
                             submenuOptionButton(label: "\(target.title) (\(target.subtitle))", isSelected: false) {
                                 Task { await appState.streamManager.startStreaming(target: target) }
@@ -448,17 +444,17 @@ struct MenuBarView: View {
                                 }
                             }
                             .controlSize(.small)
+                            .padding(.horizontal, 8)
                         } else if appState.streamManager.availableTargets.isEmpty {
                             Text("No targets available.")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
                         }
                     }
                 }
                 .frame(height: 200)
             }
-            .padding(10)
-            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .task {
                 await appState.streamManager.refreshTargets()
             }
@@ -486,15 +482,17 @@ struct MenuBarView: View {
                         .controlSize(.small)
                     }
                 }
+                .padding(.horizontal, 8)
                 if appState.virtualDisplayService.activeDisplays.isEmpty {
                     Text("No active virtual displays.")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
                 } else {
                     ForEach(appState.virtualDisplayService.activeDisplays) { vDisplay in
                         HStack {
                             Text("\(vDisplay.name) (\(vDisplay.width)×\(vDisplay.height))")
-                                .font(.caption)
+                                .font(.subheadline)
                             Spacer()
                             Button(role: .destructive) {
                                 if let mirrorTarget = vDisplay.mirroredToDisplayID {
@@ -504,15 +502,14 @@ struct MenuBarView: View {
                                 appState.displayManager.refreshDisplays()
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.caption)
+                                    .font(.subheadline)
                             }
                             .buttonStyle(.borderless)
                         }
+                        .padding(.horizontal, 8)
                     }
                 }
             }
-            .padding(10)
-            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
         case .tuning:
             VStack(alignment: .leading, spacing: 8) {
@@ -553,11 +550,10 @@ struct MenuBarView: View {
                         }
                 }
                 .toggleStyle(.switch)
-                .controlSize(.mini)
-                .font(.caption)
+                .controlSize(.small)
+                .font(.subheadline)
             }
-            .padding(10)
-            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 8)
         }
     }
 
@@ -565,10 +561,10 @@ struct MenuBarView: View {
         HoverMenuRow(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                 Text(label)
-                    .font(.caption)
+                    .font(.body)
                     .lineLimit(1)
                 Spacer()
             }
@@ -583,15 +579,15 @@ struct MenuBarView: View {
     ) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .frame(width: 72, alignment: .leading)
+                .frame(width: 82, alignment: .leading)
             Slider(value: value, in: range)
-                .controlSize(.mini)
+                .controlSize(.small)
             Text(formatted)
-                .font(.caption2.monospacedDigit())
+                .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: 40, alignment: .trailing)
+                .frame(width: 44, alignment: .trailing)
         }
     }
 
