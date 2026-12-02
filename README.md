@@ -32,7 +32,7 @@
 
 ## Install
 
-Download **`Display-Utility-v0.7.2.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
+Download **`Display-Utility-v0.7.3.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
 
 Or build from source:
 ```zsh
@@ -42,7 +42,9 @@ git clone https://github.com/passs0/DisplayUtility.git && cd DisplayUtility
 
 ## Credits
 
-Built with [Google Antigravity](https://antigravity.google) — 100% AI-written code and UI, steered and tested by hand.
+- Virtual screen workflow inspired by [DeskPad](https://github.com/Stengo/DeskPad) by Stengo.
+- Auto-appearance ambient light logic inspired by [DarkModeBuddy](https://github.com/insidegui/DarkModeBuddy) by Guilherme Rambo.
+- Built with [Google Antigravity](https://antigravity.google) — 100% AI-written code and UI, steered and tested by hand.
 
 ## License
 

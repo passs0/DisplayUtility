@@ -34,6 +34,18 @@ final class StreamManager: NSObject {
     private(set) var activeTargetTitle: String?
     private(set) var activeLUTName: String?
     private(set) var lastError: String?
+    private(set) var hasScreenRecordingPermission = CGPreflightScreenCaptureAccess()
+
+    func checkPermission() -> Bool {
+        let granted = CGPreflightScreenCaptureAccess()
+        hasScreenRecordingPermission = granted
+        return granted
+    }
+
+    func requestPermission() {
+        CGRequestScreenCaptureAccess()
+        hasScreenRecordingPermission = CGPreflightScreenCaptureAccess()
+    }
 
     var targetFPS: Int = 60
     var filterSettings = StreamFilterSettings() {
@@ -47,7 +59,12 @@ final class StreamManager: NSObject {
     private var previewWindow: StreamPreviewWindow?
     @ObservationIgnored nonisolated(unsafe) private var activeMetalLayer: CAMetalLayer?
 
-    func refreshTargets() async {
+    func refreshTargets(allowPrompt: Bool = false) async {
+        let granted = checkPermission()
+        if !granted && !allowPrompt {
+            availableTargets = []
+            return
+        }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             var targets: [ShareableTarget] = []
@@ -85,9 +102,21 @@ final class StreamManager: NSObject {
             }
 
             availableTargets = targets
+            hasScreenRecordingPermission = true
             lastError = nil
         } catch {
+            hasScreenRecordingPermission = checkPermission()
             lastError = error.localizedDescription
+        }
+    }
+
+    func startStreamingDisplay(displayID: CGDirectDisplayID) async {
+        await refreshTargets(allowPrompt: true)
+        if let target = availableTargets.first(where: {
+            if case .display(let d) = $0.kind { return d.displayID == displayID }
+            return false
+        }) {
+            await startStreaming(target: target)
         }
     }
 

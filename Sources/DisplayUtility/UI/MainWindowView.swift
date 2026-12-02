@@ -494,13 +494,20 @@ struct MainWindowView: View {
                     }
                     Spacer()
                     Button("Create Virtual Screen") {
-                        _ = appState.virtualDisplayService.createVirtualDisplay(
+                        if let created = appState.virtualDisplayService.createVirtualDisplay(
                             name: newVirtualName.isEmpty ? "Virtual Display" : newVirtualName,
                             width: max(640, newVirtualWidth),
                             height: max(480, newVirtualHeight),
                             hiDPI: newVirtualHiDPI
-                        )
-                        appState.displayManager.refreshDisplays()
+                        ) {
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(300))
+                                appState.displayManager.refreshDisplays()
+                                if appState.streamManager.checkPermission() {
+                                    await appState.streamManager.startStreamingDisplay(displayID: created.displayID)
+                                }
+                            }
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(!appState.virtualDisplayService.isSupported)
@@ -522,6 +529,10 @@ struct MainWindowView: View {
                                 Text("\(vDisplay.width)×\(vDisplay.height)\(vDisplay.hiDPI ? " HiDPI" : "")")
                                     .font(.callout.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                Button("Open Window") {
+                                    Task { await appState.streamManager.startStreamingDisplay(displayID: vDisplay.displayID) }
+                                }
+                                .controlSize(.small)
                                 Button(role: .destructive) {
                                     if let mirrorTarget = vDisplay.mirroredToDisplayID {
                                         appState.displayManager.setMirror(displayID: mirrorTarget, mirrorOf: kCGNullDirectDisplay)
@@ -567,8 +578,17 @@ struct MainWindowView: View {
                 }
 
                 HStack {
-                    Button("Refresh Targets") {
-                        Task { await appState.streamManager.refreshTargets() }
+                    if !appState.streamManager.hasScreenRecordingPermission {
+                        Button("Grant Screen Recording…") {
+                            appState.streamManager.requestPermission()
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    } else {
+                        Button("Refresh Targets") {
+                            Task { await appState.streamManager.refreshTargets(allowPrompt: true) }
+                        }
                     }
                     Spacer()
                     if appState.streamManager.isStreaming {

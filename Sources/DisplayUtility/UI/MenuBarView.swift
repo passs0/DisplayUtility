@@ -440,8 +440,16 @@ struct MenuBarView: View {
                                 Task { await appState.streamManager.startStreaming(target: target) }
                             }
                         }
-                        if appState.streamManager.availableTargets.isEmpty {
-                            Text("Loading targets…")
+                        if !appState.streamManager.hasScreenRecordingPermission {
+                            Button("Grant Screen Recording…") {
+                                appState.streamManager.requestPermission()
+                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                            .controlSize(.small)
+                        } else if appState.streamManager.availableTargets.isEmpty {
+                            Text("No targets available.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -460,13 +468,20 @@ struct MenuBarView: View {
                 HStack(spacing: 6) {
                     ForEach([(1920, 1080, "1080p"), (2560, 1440, "1440p"), (3840, 2160, "4K")], id: \.2) { w, h, label in
                         Button("+ \(label)") {
-                            _ = appState.virtualDisplayService.createVirtualDisplay(
+                            if let created = appState.virtualDisplayService.createVirtualDisplay(
                                 name: "Virtual \(label)",
                                 width: w,
                                 height: h,
                                 hiDPI: true
-                            )
-                            appState.displayManager.refreshDisplays()
+                            ) {
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(300))
+                                    appState.displayManager.refreshDisplays()
+                                    if appState.streamManager.checkPermission() {
+                                        await appState.streamManager.startStreamingDisplay(displayID: created.displayID)
+                                    }
+                                }
+                            }
                         }
                         .controlSize(.small)
                     }
