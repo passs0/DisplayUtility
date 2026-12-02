@@ -23,22 +23,26 @@ struct MenuBarView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if let submenu = activeSubmenu {
                 submenuHeader(submenu)
+                Divider()
                 submenuContent(submenu)
             } else {
                 headerSection
-                controlCenterToggles
+                Divider()
                 displaysSection
+                Divider()
+                automationTogglesSection
                 Divider()
                 submenusSection
             }
             Divider()
             footerSection
         }
-        .padding(14)
-        .frame(width: 350)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(width: 330)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             if selectedDisplayID == nil {
@@ -48,19 +52,17 @@ struct MenuBarView: View {
     }
 
     private var headerSection: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text("Displays")
                 .font(.headline)
             Spacer()
             if appState.ambientLightService.sensorAvailable {
-                Label("\(Int(appState.ambientLightService.smoothedLux.rounded())) lx", systemImage: "sun.max")
-                    .font(.caption.monospacedDigit())
+                Text("\(Int(appState.ambientLightService.smoothedLux.rounded())) lx")
+                    .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .appleGlassSurface(in: Capsule())
             }
         }
+        .padding(.horizontal, 6)
     }
 
     private func submenuHeader(_ submenu: Submenu) -> some View {
@@ -72,9 +74,9 @@ struct MenuBarView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                     Text("Displays")
-                        .font(.subheadline)
+                        .font(.body)
                 }
                 .foregroundStyle(Color.accentColor)
             }
@@ -83,72 +85,17 @@ struct MenuBarView: View {
             Spacer()
 
             Text(submenu.rawValue)
-                .font(.subheadline.weight(.semibold))
+                .font(.headline)
         }
-    }
-
-    private var controlCenterToggles: some View {
-        HStack(spacing: 8) {
-            controlTile(
-                title: "Ambient Dim",
-                subtitle: appState.settings.ambientDimmingEnabled ? "On" : "Off",
-                systemImage: "sun.min.fill",
-                isActive: appState.settings.ambientDimmingEnabled
-            ) {
-                appState.settings.ambientDimmingEnabled.toggle()
-            }
-
-            controlTile(
-                title: "Auto Theme",
-                subtitle: appState.settings.autoAppearanceEnabled
-                    ? appState.appearanceService.currentAppearance.rawValue
-                    : "Off",
-                systemImage: "circle.lefthalf.filled",
-                isActive: appState.settings.autoAppearanceEnabled
-            ) {
-                appState.settings.autoAppearanceEnabled.toggle()
-            }
-        }
-    }
-
-    private func controlTile(
-        title: String,
-        subtitle: String,
-        systemImage: String,
-        isActive: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isActive ? .white : .primary)
-                    .frame(width: 28, height: 28)
-                    .background(isActive ? Color.accentColor : Color.secondary.opacity(0.2), in: Circle())
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
-        }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
     }
 
     private var displaysSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(appState.displayManager.displays) { display in
                 let isSelected = display.id == activeDisplay?.id
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
+                    HStack(spacing: 6) {
                         Button {
                             selectedDisplayID = display.id
                         } label: {
@@ -173,7 +120,7 @@ struct MenuBarView: View {
                                 Image(systemName: appState.displayManager.isNotchAreaIncluded(for: display)
                                       ? "rectangle.topthird.inset.filled"
                                       : "rectangle")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
@@ -192,6 +139,7 @@ struct MenuBarView: View {
                         Image(systemName: "sun.max.fill")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .frame(width: 16)
                         Slider(
                             value: Binding(
                                 get: { display.brightness },
@@ -213,6 +161,7 @@ struct MenuBarView: View {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                                .frame(width: 16)
                             Slider(
                                 value: Binding(
                                     get: { Double(currentIdx) },
@@ -231,7 +180,7 @@ struct MenuBarView: View {
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .frame(width: 46, alignment: .trailing)
+                                .frame(width: 44, alignment: .trailing)
                         }
                     }
 
@@ -243,6 +192,7 @@ struct MenuBarView: View {
                                 Image(systemName: display.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                     .font(.subheadline)
                                     .foregroundStyle(display.isMuted ? .red : .secondary)
+                                    .frame(width: 16)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(display.isMuted ? "Unmute \(display.name)" : "Mute \(display.name)")
@@ -264,16 +214,40 @@ struct MenuBarView: View {
                         }
                     }
                 }
-                .padding(10)
-                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 6)
             }
         }
+    }
+
+    private var automationTogglesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $appState.settings.ambientDimmingEnabled) {
+                Label("Ambient External Dimming", systemImage: "sun.min")
+                    .font(.body)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Toggle(isOn: $appState.settings.autoAppearanceEnabled) {
+                HStack {
+                    Label("Auto Dark / Light Mode", systemImage: "circle.lefthalf.filled")
+                        .font(.body)
+                    Spacer()
+                    Text(appState.appearanceService.currentAppearance.rawValue)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 6)
     }
 
     // MARK: - Submenu Navigation Rows
 
     private var submenusSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             if let display = activeDisplay {
                 let rateModes = appState.displayManager.refreshRateModes(for: display)
                 if rateModes.count > 1, let current = display.currentMode {
@@ -375,7 +349,7 @@ struct MenuBarView: View {
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .font(.body)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                         Divider()
                     }
                     ScrollView {
@@ -426,7 +400,7 @@ struct MenuBarView: View {
                         }
                         .controlSize(.small)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 6)
                     Divider()
                 }
                 ScrollView {
@@ -444,12 +418,12 @@ struct MenuBarView: View {
                                 }
                             }
                             .controlSize(.small)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 6)
                         } else if appState.streamManager.availableTargets.isEmpty {
                             Text("No targets available.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .padding(.horizontal, 8)
+                                .padding(.horizontal, 6)
                         }
                     }
                 }
@@ -482,7 +456,8 @@ struct MenuBarView: View {
                         .controlSize(.small)
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
+
                 if !appState.streamManager.hasScreenRecordingPermission && !appState.virtualDisplayService.activeDisplays.isEmpty {
                     Button("Grant Screen Recording for Live Preview…") {
                         appState.streamManager.requestPermission()
@@ -491,13 +466,14 @@ struct MenuBarView: View {
                         }
                     }
                     .controlSize(.small)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 6)
                 }
+
                 if appState.virtualDisplayService.activeDisplays.isEmpty {
                     Text("No active virtual displays.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                 } else {
                     ForEach(appState.virtualDisplayService.activeDisplays) { vDisplay in
                         HStack {
@@ -516,7 +492,7 @@ struct MenuBarView: View {
                             }
                             .buttonStyle(.borderless)
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                     }
                 }
             }
@@ -563,7 +539,7 @@ struct MenuBarView: View {
                 .controlSize(.small)
                 .font(.subheadline)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
         }
     }
 
@@ -603,22 +579,26 @@ struct MenuBarView: View {
 
     private var footerSection: some View {
         HStack {
-            Button("Display Settings…") {
+            HoverMenuRow {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
+            } label: {
+                Text("Display Settings…")
+                    .font(.body)
             }
-            .buttonStyle(.borderless)
-            .font(.subheadline)
             .keyboardShortcut(",", modifiers: .command)
 
             Spacer()
 
-            Button("Quit") {
+            HoverMenuRow {
                 NSApplication.shared.terminate(nil)
+            } label: {
+                Text("Quit")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .buttonStyle(.borderless)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .frame(width: 56)
             .keyboardShortcut("q", modifiers: .command)
         }
     }
@@ -632,11 +612,11 @@ private struct HoverMenuRow<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
                 )
                 .contentShape(Rectangle())
