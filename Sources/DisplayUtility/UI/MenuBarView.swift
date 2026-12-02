@@ -1,0 +1,182 @@
+import AppKit
+import SwiftUI
+
+struct MenuBarView: View {
+    @Bindable var appState: AppState
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            headerSection
+            controlCenterToggles
+            displaysSection
+            Divider()
+            footerSection
+        }
+        .padding(14)
+        .frame(width: 320)
+    }
+
+    private var headerSection: some View {
+        HStack {
+            Text("Displays")
+                .font(.headline)
+            Spacer()
+            if appState.ambientLightService.sensorAvailable {
+                Label("\(Int(appState.ambientLightService.smoothedLux.rounded())) lx", systemImage: "sun.max")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .appleGlassSurface(in: Capsule())
+            }
+        }
+    }
+
+    private var controlCenterToggles: some View {
+        HStack(spacing: 8) {
+            controlTile(
+                title: "Ambient Dim",
+                subtitle: appState.settings.ambientDimmingEnabled ? "On" : "Off",
+                systemImage: "sun.min.fill",
+                isActive: appState.settings.ambientDimmingEnabled
+            ) {
+                appState.settings.ambientDimmingEnabled.toggle()
+            }
+
+            controlTile(
+                title: "Auto Theme",
+                subtitle: appState.settings.autoAppearanceEnabled
+                    ? appState.appearanceService.currentAppearance.rawValue
+                    : "Off",
+                systemImage: "circle.lefthalf.filled",
+                isActive: appState.settings.autoAppearanceEnabled
+            ) {
+                appState.settings.autoAppearanceEnabled.toggle()
+            }
+        }
+    }
+
+    private func controlTile(
+        title: String,
+        subtitle: String,
+        systemImage: String,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isActive ? .white : .primary)
+                    .frame(width: 28, height: 28)
+                    .background(isActive ? Color.accentColor : Color.secondary.opacity(0.2), in: Circle())
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var displaysSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(appState.displayManager.displays) { display in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(display.name)
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                        Spacer()
+                        if let mode = display.currentMode {
+                            Text(mode.resolutionLabel)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Image(systemName: "sun.max.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Slider(
+                            value: Binding(
+                                get: { display.brightness },
+                                set: { appState.displayManager.setBrightness($0, for: display.id) }
+                            ),
+                            in: 0.05...1.0
+                        )
+                        .controlSize(.small)
+                        Text("\(Int((display.brightness * 100).rounded()))%")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 34, alignment: .trailing)
+                    }
+
+                    if !display.isBuiltIn && display.supportsDDC {
+                        HStack(spacing: 8) {
+                            Button {
+                                appState.displayManager.toggleMute(for: display.id)
+                            } label: {
+                                Image(systemName: display.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(display.isMuted ? .red : .secondary)
+                            }
+                            .buttonStyle(.plain)
+
+                            Slider(
+                                value: Binding(
+                                    get: { Double(display.ddcVolume) },
+                                    set: { appState.displayManager.setDDCVolume(Int($0.rounded()), for: display.id) }
+                                ),
+                                in: 0...100
+                            )
+                            .controlSize(.small)
+                            .disabled(display.isMuted)
+
+                            Text("\(display.ddcVolume)%")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 34, alignment: .trailing)
+                        }
+                    }
+                }
+                .padding(10)
+                .appleGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+    }
+
+    private var footerSection: some View {
+        HStack {
+            Button("Display Settings…") {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .buttonStyle(.borderless)
+            .font(.subheadline)
+
+            Spacer()
+
+            Button("Quit") {
+                NSApplication.shared.terminate(nil)
+            }
+            .buttonStyle(.borderless)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+    }
+}

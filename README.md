@@ -1,0 +1,49 @@
+<p align="center">
+  <img src="assets/icon_mac.png" width="160" height="160" alt="Display Utility Icon" />
+</p>
+
+<h1 align="center">Display Utility</h1>
+
+<p align="center">
+  Native macOS display manager for brightness, hardware monitor controls, virtual screens, picture-in-picture streaming, and ambient auto-appearance.
+</p>
+
+<p align="center">
+  <a href="https://github.com/passs0/DisplayUtility/releases/latest"><img src="https://img.shields.io/github/v/release/passs0/DisplayUtility?label=Latest%20Release&color=007AFF" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/macOS-15.0%2B%20%7C%20Apple%20Silicon-black?logo=apple" alt="macOS 15.0+" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <img src="assets/preview.png" width="680" alt="Display Utility" />
+</p>
+
+---
+
+## What it does
+
+- **Unified Brightness & Volume:** Control built-in and external display brightness, hardware monitor volume, and software dimming from the menu bar or main window.
+- **Resolution & Arrangement:** Switch HiDPI and refresh-rate modes and reposition multiple displays on an interactive drag-and-drop canvas with edge snapping.
+- **Ambient External Dimming:** Automatically adjusts external monitor brightness to match the room lighting perceived by your Mac's ambient light sensor.
+- **Automatic Dark & Light Mode:** Switches system appearance based on ambient light with hysteresis and a sustain delay to prevent flicker.
+- **Virtual Screens:** Create custom HiDPI virtual displays for headless setups, Sidecar, or streaming.
+- **Picture-in-Picture & 3D LUTs:** Stream any display or window into a floating PiP window with real-time brightness, contrast, saturation, sharpness, and imported `.cube` LUTs.
+- **XDR / EDR Headroom Boost:** Unlock extra peak brightness headroom on compatible Apple XDR and Mini-LED displays.
+
+## Install
+
+Download **`Display-Utility-v0.2.0.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
+
+Or build from source:
+```zsh
+git clone https://github.com/passs0/DisplayUtility.git && cd DisplayUtility
+./scripts/build_app.sh
+```
+
+## Credits
+
+Built with [Google Antigravity](https://antigravity.google) — 100% AI-written code and UI, steered and tested by hand.
+
+## License
+
+[MIT](LICENSE)

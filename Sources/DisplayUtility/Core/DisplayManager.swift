@@ -1,0 +1,230 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class DisplayManager {
+    private(set) var displays: [DisplayInfo] = []
+
+    let ddcController = DDCController()
+    let brightnessController: BrightnessController
+
+    @ObservationIgnored nonisolated(unsafe) private var callbackRegistered = false
+
+    init() {
+        self.brightnessController = BrightnessController(ddcController: ddcController)
+        refreshDisplays()
+        registerReconfigurationCallback()
+    }
+
+    deinit {
+        if callbackRegistered {
+            let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+            CGDisplayRemoveReconfigurationCallback(Self.reconfigurationCallback, selfPtr)
+        }
+    }
+
+    func refreshDisplays() {
+        var displayCount: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &displayCount) == .success, displayCount > 0 else {
+            displays = []
+            return
+        }
+
+        var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        guard CGGetActiveDisplayList(displayCount, &displayIDs, &displayCount) == .success else {
+            return
+        }
+
+        let externalIDs = displayIDs.filter { CGDisplayIsBuiltin($0) == 0 }
+        ddcController.refreshServices(for: externalIDs)
+
+        let screenByID = Dictionary(
+            uniqueKeysWithValues: NSScreen.screens.compactMap { screen -> (CGDirectDisplayID, NSScreen)? in
+                guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+                    return nil
+                }
+                return (CGDirectDisplayID(number.uint32Value), screen)
+            }
+        )
+
+        var updated: [DisplayInfo] = []
+        for id in displayIDs {
+            let isBuiltIn = CGDisplayIsBuiltin(id) != 0
+            let isMain = CGDisplayIsMain(id) != 0
+            let name = screenByID[id]?.localizedName ?? (isBuiltIn ? "Built-in Display" : "External Display \(id)")
+            let bounds = CGDisplayBounds(id)
+            let rotation = Int(CGDisplayRotation(id))
+            let modes = availableModes(for: id)
+            let current = currentModeDescriptor(for: id, from: modes)
+
+            var supportsDDC = false
+            var brightness = 1.0
+            var ddcVolume = 50
+            var isMuted = false
+
+            if isBuiltIn {
+                brightness = brightnessController.getBuiltInBrightness(displayID: id) ?? 1.0
+            } else {
+                if let ddcBright = ddcController.readVCP(displayID: id, code: .brightness) {
+                    supportsDDC = true
+                    brightness = Double(ddcBright.current) / Double(max(ddcBright.max, 1))
+                }
+                if let vol = ddcController.readVCP(displayID: id, code: .volume) {
+                    ddcVolume = vol.current
+                }
+                if let mute = ddcController.readVCP(displayID: id, code: .mute) {
+                    isMuted = (mute.current == 1)
+                }
+            }
+
+            let existing = displays.first(where: { $0.id == id })
+            let info = DisplayInfo(
+                id: id,
+                name: name,
+                vendorNumber: CGDisplayVendorNumber(id),
+                modelNumber: CGDisplayModelNumber(id),
+                serialNumber: CGDisplaySerialNumber(id),
+                isBuiltIn: isBuiltIn,
+                isMain: isMain,
+                bounds: bounds,
+                rotation: rotation,
+                currentMode: current,
+                availableModes: modes,
+                supportsDDC: supportsDDC,
+                brightness: existing?.usesSoftwareDimming == true ? existing!.brightness : brightness,
+                ddcVolume: ddcVolume,
+                isMuted: isMuted,
+                usesSoftwareDimming: existing?.usesSoftwareDimming ?? !supportsDDC
+            )
+            updated.append(info)
+        }
+
+        // Built-in first, then main, then external by X origin
+        displays = updated.sorted { lhs, rhs in
+            if lhs.isBuiltIn != rhs.isBuiltIn { return lhs.isBuiltIn }
+            if lhs.isMain != rhs.isMain { return lhs.isMain }
+            return lhs.bounds.minX < rhs.bounds.minX
+        }
+    }
+
+    func setBrightness(_ value: Double, for displayID: CGDirectDisplayID) {
+        guard let idx = displays.firstIndex(where: { $0.id == displayID }) else { return }
+        let clamped = max(0.0, min(1.0, value))
+        displays[idx].brightness = clamped
+        brightnessController.setBrightness(clamped, for: displays[idx])
+    }
+
+    func setSoftwareDimming(_ enabled: Bool, for displayID: CGDirectDisplayID) {
+        guard let idx = displays.firstIndex(where: { $0.id == displayID }) else { return }
+        displays[idx].usesSoftwareDimming = enabled
+        brightnessController.setBrightness(displays[idx].brightness, for: displays[idx])
+    }
+
+    func setDDCVolume(_ volume: Int, for displayID: CGDirectDisplayID) {
+        guard let idx = displays.firstIndex(where: { $0.id == displayID }),
+              displays[idx].supportsDDC else { return }
+        let clamped = max(0, min(100, volume))
+        displays[idx].ddcVolume = clamped
+        ddcController.writeVCP(displayID: displayID, code: .volume, value: clamped)
+    }
+
+    func toggleMute(for displayID: CGDirectDisplayID) {
+        guard let idx = displays.firstIndex(where: { $0.id == displayID }),
+              displays[idx].supportsDDC else { return }
+        let nextMuted = !displays[idx].isMuted
+        displays[idx].isMuted = nextMuted
+        ddcController.writeVCP(displayID: displayID, code: .mute, value: nextMuted ? 1 : 2)
+    }
+
+    func applyDisplayMode(_ mode: DisplayModeDescriptor, for displayID: CGDirectDisplayID) {
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+        CGConfigureDisplayWithDisplayMode(config, displayID, mode.cgMode, nil)
+        if CGCompleteDisplayConfiguration(config, .permanently) == .success {
+            refreshDisplays()
+        } else {
+            CGCancelDisplayConfiguration(config)
+        }
+    }
+
+    func applyOrigins(_ origins: [CGDirectDisplayID: CGPoint]) {
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+        for (displayID, origin) in origins {
+            CGConfigureDisplayOrigin(config, displayID, Int32(origin.x.rounded()), Int32(origin.y.rounded()))
+        }
+        if CGCompleteDisplayConfiguration(config, .permanently) == .success {
+            refreshDisplays()
+        } else {
+            CGCancelDisplayConfiguration(config)
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private func availableModes(for displayID: CGDirectDisplayID) -> [DisplayModeDescriptor] {
+        let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
+        guard let rawModes = CGDisplayCopyAllDisplayModes(displayID, options) as? [CGDisplayMode] else {
+            return []
+        }
+
+        var seen = Set<String>()
+        var descriptors: [DisplayModeDescriptor] = []
+
+        for mode in rawModes where mode.isUsableForDesktopGUI() {
+            let isHiDPI = mode.pixelWidth > mode.width
+            let hz = mode.refreshRate
+            let key = "\(mode.width)x\(mode.height)@\(Int(hz.rounded()))-\(isHiDPI)"
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+
+            descriptors.append(
+                DisplayModeDescriptor(
+                    id: mode.ioDisplayModeID,
+                    width: mode.width,
+                    height: mode.height,
+                    pixelWidth: mode.pixelWidth,
+                    pixelHeight: mode.pixelHeight,
+                    refreshRate: hz,
+                    isHiDPI: isHiDPI,
+                    cgMode: mode
+                )
+            )
+        }
+
+        return descriptors.sorted { lhs, rhs in
+            if lhs.width != rhs.width { return lhs.width > rhs.width }
+            if lhs.height != rhs.height { return lhs.height > rhs.height }
+            if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
+            return lhs.refreshRate > rhs.refreshRate
+        }
+    }
+
+    private func currentModeDescriptor(for displayID: CGDirectDisplayID, from modes: [DisplayModeDescriptor]) -> DisplayModeDescriptor? {
+        guard let cgMode = CGDisplayCopyDisplayMode(displayID) else { return nil }
+        return modes.first(where: {
+            $0.width == cgMode.width &&
+            $0.height == cgMode.height &&
+            abs($0.refreshRate - cgMode.refreshRate) < 0.5 &&
+            $0.isHiDPI == (cgMode.pixelWidth > cgMode.width)
+        })
+    }
+
+    private func registerReconfigurationCallback() {
+        let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+        if CGDisplayRegisterReconfigurationCallback(Self.reconfigurationCallback, selfPtr) == .success {
+            callbackRegistered = true
+        }
+    }
+
+    nonisolated private static let reconfigurationCallback: CGDisplayReconfigurationCallBack = { _, flags, userInfo in
+        guard let userInfo, !flags.contains(.beginConfigurationFlag) else { return }
+        let manager = Unmanaged<DisplayManager>.fromOpaque(userInfo).takeUnretainedValue()
+        Task { @MainActor in
+            manager.refreshDisplays()
+        }
+    }
+}

@@ -1,0 +1,56 @@
+import CoreGraphics
+import Foundation
+
+struct DisplayModeDescriptor: Identifiable, Hashable, @unchecked Sendable {
+    let id: Int32
+    let width: Int
+    let height: Int
+    let pixelWidth: Int
+    let pixelHeight: Int
+    let refreshRate: Double
+    let isHiDPI: Bool
+    let cgMode: CGDisplayMode
+
+    var resolutionLabel: String {
+        "\(width) × \(height)"
+    }
+
+    var detailLabel: String {
+        let hz = refreshRate > 0 ? String(format: "%.0f Hz", refreshRate) : "Default"
+        return isHiDPI ? "\(width) × \(height) (HiDPI) · \(hz)" : "\(width) × \(height) · \(hz)"
+    }
+
+    static func == (lhs: DisplayModeDescriptor, rhs: DisplayModeDescriptor) -> Bool {
+        lhs.id == rhs.id && lhs.width == rhs.width && lhs.height == rhs.height && lhs.refreshRate == rhs.refreshRate
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(width)
+        hasher.combine(height)
+        hasher.combine(refreshRate)
+    }
+}
+
+struct DisplayInfo: Identifiable, @unchecked Sendable {
+    let id: CGDirectDisplayID
+    let name: String
+    let vendorNumber: UInt32
+    let modelNumber: UInt32
+    let serialNumber: UInt32
+    let isBuiltIn: Bool
+    let isMain: Bool
+    var bounds: CGRect
+    var rotation: Int
+    var currentMode: DisplayModeDescriptor?
+    var availableModes: [DisplayModeDescriptor]
+    var supportsDDC: Bool
+    var brightness: Double
+    var ddcVolume: Int
+    var isMuted: Bool
+    var usesSoftwareDimming: Bool
+
+    var uniqueKey: String {
+        "\(vendorNumber)-\(modelNumber)-\(serialNumber)-\(isBuiltIn ? "builtin" : "ext")"
+    }
+}
