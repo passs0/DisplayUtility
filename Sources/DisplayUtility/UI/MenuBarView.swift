@@ -31,6 +31,7 @@ struct MenuBarView: View {
                 headerSection
                 controlCenterToggles
                 displaysSection
+                Divider()
                 submenusSection
             }
             Divider()
@@ -226,10 +227,11 @@ struct MenuBarView: View {
                                 step: 1
                             )
                             .controlSize(.small)
-                            Text("\(logicalModes[currentIdx].width)p")
+                            Text("\(String(logicalModes[currentIdx].width))p")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(width: 34, alignment: .trailing)
+                                .lineLimit(1)
+                                .frame(width: 44, alignment: .trailing)
                         }
                     }
 
@@ -316,7 +318,7 @@ struct MenuBarView: View {
     }
 
     private func submenuTrigger(id: Submenu, badge: String, systemImage: String) -> some View {
-        Button {
+        HoverMenuRow {
             withAnimation(.snappy(duration: 0.18)) {
                 activeSubmenu = id
             }
@@ -338,11 +340,7 @@ struct MenuBarView: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .appleGlassSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous), interactive: true)
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Submenu Detail Pages
@@ -549,7 +547,7 @@ struct MenuBarView: View {
     }
 
     private func submenuOptionButton(label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        HoverMenuRow(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.caption)
@@ -559,10 +557,7 @@ struct MenuBarView: View {
                     .lineLimit(1)
                 Spacer()
             }
-            .padding(.vertical, 3)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
     private func compactSlider(
@@ -604,6 +599,30 @@ struct MenuBarView: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .keyboardShortcut("q", modifiers: .command)
+        }
+    }
+}
+
+private struct HoverMenuRow<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
         }
     }
 }
