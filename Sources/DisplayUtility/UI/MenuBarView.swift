@@ -77,10 +77,12 @@ struct MenuBarView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     Text("Displays")
                         .font(.body)
+                        .foregroundStyle(.primary)
                 }
-                .foregroundStyle(Color.accentColor)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -174,8 +176,7 @@ struct MenuBarView: View {
                                         }
                                     }
                                 ),
-                                in: 0...Double(logicalModes.count - 1),
-                                step: 1
+                                in: 0...Double(logicalModes.count - 1)
                             )
                             .controlSize(.small)
                             Text("\(String(logicalModes[currentIdx].width))p")
@@ -598,9 +599,11 @@ struct MenuBarView: View {
     private func submenuOptionButton(label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         HoverMenuRow(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.subheadline)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .opacity(isSelected ? 1 : 0)
+                    .frame(width: 16)
                 Text(label)
                     .font(.body)
                     .lineLimit(1)
