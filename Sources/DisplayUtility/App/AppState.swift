@@ -100,6 +100,9 @@ final class AppState {
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                if self.settings.globalHotkeysEnabled {
+                    self.hotkeyOSDService.startMediaKeyTapIfTrusted()
+                }
                 self.tickAmbientServices()
                 self.tickBrightnessSync()
                 self.checkDisplayProtection()
