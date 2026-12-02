@@ -1,8 +1,10 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
-/// Unified brightness & gamma-dimming controller for built-in and external displays.
-final class BrightnessController: @unchecked Sendable {
+/// Unified brightness & software-dimming controller for built-in and external displays.
+@MainActor
+final class BrightnessController {
     private typealias GetBrightnessFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias SetBrightnessFn = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
@@ -10,6 +12,7 @@ final class BrightnessController: @unchecked Sendable {
     private let getBrightnessFn: GetBrightnessFn?
     private let setBrightnessFn: SetBrightnessFn?
     private let ddcController: DDCController
+    private var dimOverlayWindows: [CGDirectDisplayID: NSWindow] = [:]
 
     init(ddcController: DDCController) {
         self.ddcController = ddcController
@@ -24,14 +27,14 @@ final class BrightnessController: @unchecked Sendable {
         }
     }
 
-    func getBuiltInBrightness(displayID: CGDirectDisplayID) -> Double? {
+    nonisolated func getBuiltInBrightness(displayID: CGDirectDisplayID) -> Double? {
         guard let getBrightnessFn else { return nil }
         var value: Float = 0
         let status = getBrightnessFn(displayID, &value)
         return status == 0 ? Double(value) : nil
     }
 
-    func setBuiltInBrightness(_ value: Double, displayID: CGDirectDisplayID) {
+    nonisolated func setBuiltInBrightness(_ value: Double, displayID: CGDirectDisplayID) {
         guard let setBrightnessFn else { return }
         let clamped = Float(max(0.0, min(1.0, value)))
         _ = setBrightnessFn(displayID, clamped)
@@ -46,35 +49,50 @@ final class BrightnessController: @unchecked Sendable {
         }
 
         if display.supportsDDC && !display.usesSoftwareDimming {
-            // Use DDC for 0.05...1.0, and supplement with gamma dimming only below 0.05.
             let ddcValue = Int((clamped * 100.0).rounded())
             ddcController.writeVCP(displayID: display.id, code: .brightness, value: ddcValue)
-            applyGammaDimming(factor: 1.0, displayID: display.id)
+            applySoftwareDimming(factor: 1.0, displayID: display.id)
         } else {
-            applyGammaDimming(factor: clamped, displayID: display.id)
+            applySoftwareDimming(factor: clamped, displayID: display.id)
         }
     }
 
-    func applyGammaDimming(factor: Double, displayID: CGDirectDisplayID) {
-        let clamped = Float(max(0.05, min(1.0, factor)))
+    func applySoftwareDimming(factor: Double, displayID: CGDirectDisplayID) {
+        let clamped = max(0.05, min(1.0, factor))
         if clamped >= 0.995 {
-            CGDisplayRestoreColorSyncSettings()
+            dimOverlayWindows[displayID]?.orderOut(nil)
+            dimOverlayWindows.removeValue(forKey: displayID)
             return
         }
 
-        let tableSize = 256
-        var red = [CGGammaValue](repeating: 0, count: tableSize)
-        var green = [CGGammaValue](repeating: 0, count: tableSize)
-        var blue = [CGGammaValue](repeating: 0, count: tableSize)
-
-        for i in 0..<tableSize {
-            let linear = Float(i) / Float(tableSize - 1)
-            let scaled = linear * clamped
-            red[i] = scaled
-            green[i] = scaled
-            blue[i] = scaled
+        guard let screen = NSScreen.screens.first(where: {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
+        }) else {
+            return
         }
 
-        CGSetDisplayTransferByTable(displayID, UInt32(tableSize), &red, &green, &blue)
+        let alpha = 1.0 - clamped
+        let window: NSWindow
+        if let existing = dimOverlayWindows[displayID] {
+            window = existing
+            window.setFrame(screen.frame, display: true)
+        } else {
+            window = NSWindow(
+                contentRect: screen.frame,
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false,
+                screen: screen
+            )
+            window.isOpaque = false
+            window.ignoresMouseEvents = true
+            window.level = .screenSaver
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+            window.hasShadow = false
+            dimOverlayWindows[displayID] = window
+        }
+
+        window.backgroundColor = NSColor.black.withAlphaComponent(alpha)
+        window.orderFrontRegardless()
     }
 }

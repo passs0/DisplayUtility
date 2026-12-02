@@ -261,7 +261,10 @@ struct MainWindowView: View {
                                         hiDPI: true,
                                         mirroredToDisplayID: display.id
                                     ) {
-                                        appState.displayManager.setMirror(displayID: display.id, mirrorOf: virtual.displayID)
+                                        Task {
+                                            try? await Task.sleep(for: .milliseconds(350))
+                                            appState.displayManager.setMirror(displayID: display.id, mirrorOf: virtual.displayID)
+                                        }
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -381,7 +384,12 @@ struct MainWindowView: View {
             }
 
             Section("Hardware Details") {
-                LabeledContent("Control Protocol", value: display.isBuiltIn ? "Apple DisplayServices" : (display.supportsDDC ? "DDC/CI (IOAVService)" : "Software Gamma"))
+                LabeledContent("Control Protocol", value: display.isBuiltIn ? "Apple DisplayServices" : (display.supportsDDC ? "DDC/CI (IOAVService)" : "Software Dimming (DDC/CI Unavailable)"))
+                if !display.isBuiltIn && !display.supportsDDC {
+                    Text("DDC/CI did not respond on this monitor/cable. Brightness uses a software overlay, and hardware monitor volume/input controls are unavailable unless DDC/CI is enabled in the monitor's OSD.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 LabeledContent("Display ID", value: "\(display.id)")
                 LabeledContent("Vendor / Model", value: String(format: "0x%04X / 0x%04X", display.vendorNumber, display.modelNumber))
             }
