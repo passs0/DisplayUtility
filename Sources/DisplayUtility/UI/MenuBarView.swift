@@ -18,6 +18,7 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var activeSubmenu: Submenu?
     @State private var selectedDisplayID: CGDirectDisplayID?
+    @State private var draftResolutionIndices: [CGDirectDisplayID: Int] = [:]
 
     private var activeDisplay: DisplayInfo? {
         appState.displayManager.displays.first(where: { $0.id == selectedDisplayID })
@@ -160,7 +161,8 @@ struct MenuBarView: View {
 
                     let logicalModes = appState.displayManager.uniqueLogicalModes(for: display)
                     if logicalModes.count > 1, let current = display.currentMode {
-                        let currentIdx = logicalModes.firstIndex(where: { $0.width == current.width }) ?? 0
+                        let actualIdx = logicalModes.firstIndex(where: { $0.width == current.width }) ?? 0
+                        let shownIdx = draftResolutionIndices[display.id] ?? actualIdx
                         HStack(spacing: 8) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.subheadline)
@@ -168,20 +170,26 @@ struct MenuBarView: View {
                                 .frame(width: 16)
                             Slider(
                                 value: Binding(
-                                    get: { Double(currentIdx) },
+                                    get: { Double(shownIdx) },
                                     set: { newVal in
                                         let idx = max(0, min(logicalModes.count - 1, Int(newVal.rounded())))
-                                        if idx != currentIdx {
-                                            appState.displayManager.applyDisplayMode(logicalModes[idx], for: display.id)
-                                        }
+                                        draftResolutionIndices[display.id] = idx
                                     }
                                 ),
-                                in: 0...Double(logicalModes.count - 1)
+                                in: 0...Double(logicalModes.count - 1),
+                                onEditingChanged: { isEditing in
+                                    if !isEditing {
+                                        let targetIdx = draftResolutionIndices.removeValue(forKey: display.id) ?? actualIdx
+                                        if targetIdx != actualIdx {
+                                            appState.displayManager.applyDisplayMode(logicalModes[targetIdx], for: display.id)
+                                        }
+                                    }
+                                }
                             )
                             .controlSize(.small)
-                            Text("\(String(logicalModes[currentIdx].width))p")
+                            Text("\(String(logicalModes[shownIdx].width))p")
                                 .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(draftResolutionIndices[display.id] != nil ? Color.accentColor : .secondary)
                                 .lineLimit(1)
                                 .frame(width: 44, alignment: .trailing)
                         }
