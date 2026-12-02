@@ -35,6 +35,7 @@ final class AppState {
     var colorProfileService = ColorProfileService()
     let hotkeyOSDService = HotkeyOSDService()
     var updateService = UpdateService()
+    var keepAwakeService = KeepAwakeService()
 
     private var pollingTask: Task<Void, Never>?
     private var lastDisplayIDs: Set<CGDirectDisplayID> = []

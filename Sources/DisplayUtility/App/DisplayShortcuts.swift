@@ -85,6 +85,21 @@ struct CreateVirtualDisplayIntent: AppIntent {
     }
 }
 
+struct ToggleKeepAwakeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Toggle Keep Display Awake"
+    static let description = IntentDescription("Turns display sleep prevention on or off.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let state = SharedAppStateRef.current else {
+            return .result(dialog: "Open Display Utility to toggle Keep Display Awake.")
+        }
+        state.keepAwakeService.isEnabled.toggle()
+        let status = state.keepAwakeService.isEnabled ? "enabled" : "disabled"
+        return .result(dialog: "Keep Display Awake \(status).")
+    }
+}
+
 struct DisplayUtilityShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -110,6 +125,12 @@ struct DisplayUtilityShortcuts: AppShortcutsProvider {
             phrases: ["Create a virtual display in \(.applicationName)"],
             shortTitle: "Create Virtual Display",
             systemImageName: "plus.rectangle.on.rectangle"
+        )
+        AppShortcut(
+            intent: ToggleKeepAwakeIntent(),
+            phrases: ["Toggle keep display awake in \(.applicationName)"],
+            shortTitle: "Keep Display Awake",
+            systemImageName: "cup.and.saucer"
         )
     }
 }

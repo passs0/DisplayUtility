@@ -796,6 +796,7 @@ struct MainWindowView: View {
             }
 
             Section("General") {
+                Toggle("Keep Display Awake", isOn: $appState.keepAwakeService.isEnabled)
                 Toggle("Open at Login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, enabled in
                         do {

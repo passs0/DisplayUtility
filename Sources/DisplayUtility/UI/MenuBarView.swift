@@ -264,6 +264,16 @@ struct MenuBarView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
             }
+
+            HStack {
+                Label("Keep Display Awake", systemImage: "cup.and.saucer")
+                    .font(.body)
+                Spacer()
+                Toggle("", isOn: $appState.keepAwakeService.isEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
         }
         .padding(.horizontal, 6)
     }
