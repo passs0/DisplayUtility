@@ -58,7 +58,7 @@ final class AppState {
     private func configureHotkeys() {
         hotkeyOSDService.onAdjustExternalBrightness = { [weak self] delta in
             guard let self else { return nil }
-            guard let target = self.displayManager.displays.first(where: { !$0.isBuiltIn })
+            guard let target = self.displayManager.displayUnderCursor()
                     ?? self.displayManager.displays.first else {
                 return nil
             }
@@ -69,9 +69,14 @@ final class AppState {
 
         hotkeyOSDService.onAdjustExternalVolume = { [weak self] delta in
             guard let self else { return nil }
-            guard let target = self.displayManager.displays.first(where: { !$0.isBuiltIn && $0.supportsDDC }) else {
-                return nil
+            let cursorDisplay = self.displayManager.displayUnderCursor()
+            let target: DisplayInfo?
+            if let cursorDisplay, !cursorDisplay.isBuiltIn, cursorDisplay.supportsDDC {
+                target = cursorDisplay
+            } else {
+                target = self.displayManager.displays.first(where: { !$0.isBuiltIn && $0.supportsDDC })
             }
+            guard let target else { return nil }
             let next = max(0, min(100, target.ddcVolume + delta))
             self.displayManager.setDDCVolume(next, for: target.id)
             return (target.name, Double(next) / 100.0, target.isMuted)

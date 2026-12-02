@@ -221,6 +221,18 @@ final class DisplayManager {
         ddcController.writeVCP(displayID: displayID, code: .inputSource, value: code)
     }
 
+    func displayUnderCursor() -> DisplayInfo? {
+        let mouse = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
+           let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+            let id = CGDirectDisplayID(num.uint32Value)
+            if let match = displays.first(where: { $0.id == id }) {
+                return match
+            }
+        }
+        return displays.first
+    }
+
     // MARK: - Notch & Logical Resolution Helpers
 
     func uniqueLogicalModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {

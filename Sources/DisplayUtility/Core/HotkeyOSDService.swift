@@ -106,7 +106,10 @@ final class HotkeyOSDService {
     }
 
     func showOSD(symbol: String, title: String, progress: Double) {
-        let screen = NSScreen.main ?? NSScreen.screens.first
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
         let size = NSSize(width: 240, height: 64)
         let origin: NSPoint
         if let screen {
