@@ -54,11 +54,16 @@ final class DisplayManager {
         for id in displayIDs {
             let isBuiltIn = CGDisplayIsBuiltin(id) != 0
             let isMain = CGDisplayIsMain(id) != 0
-            let name = screenByID[id]?.localizedName ?? (isBuiltIn ? "Built-in Display" : "External Display \(id)")
+            let screen = screenByID[id]
+            let name = screen?.localizedName ?? (isBuiltIn ? "Built-in Display" : "External Display \(id)")
             let bounds = CGDisplayBounds(id)
             let rotation = Int(CGDisplayRotation(id))
             let modes = availableModes(for: id)
             let current = currentModeDescriptor(for: id, from: modes)
+            let hasNotch = isBuiltIn && (
+                (screen?.safeAreaInsets.top ?? 0) > 0 ||
+                (current.map { c in Set(modes.filter { $0.width == c.width }.map(\.height)).count >= 2 } ?? false)
+            )
 
             var supportsDDC = false
             var brightness = 1.0
@@ -89,6 +94,7 @@ final class DisplayManager {
                 serialNumber: CGDisplaySerialNumber(id),
                 isBuiltIn: isBuiltIn,
                 isMain: isMain,
+                hasNotch: hasNotch,
                 bounds: bounds,
                 rotation: rotation,
                 currentMode: current,

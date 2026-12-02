@@ -2,9 +2,29 @@ import CoreGraphics
 import Foundation
 import Observation
 
+enum SidebarTab: String, CaseIterable, Identifiable {
+    case displays = "Displays"
+    case arrangement = "Arrangement"
+    case virtualScreens = "Virtual Screens"
+    case streaming = "PiP & Filters"
+    case ambient = "Ambient & Theme"
+
+    var id: String { rawValue }
+    var systemImage: String {
+        switch self {
+        case .displays: "display"
+        case .arrangement: "rectangle.3.group"
+        case .virtualScreens: "plus.rectangle.on.rectangle"
+        case .streaming: "pip"
+        case .ambient: "circle.lefthalf.filled"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppState {
+    var selectedTab: SidebarTab? = .displays
     var settings = AppSettings()
     let displayManager = DisplayManager()
     let ambientLightService = AmbientLightService()
@@ -20,6 +40,7 @@ final class AppState {
 
     init() {
         lastDisplayIDs = Set(displayManager.displays.map(\.id))
+        SharedAppStateRef.current = self
         configureHotkeys()
         restartPollingLoop()
     }

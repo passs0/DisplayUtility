@@ -1,33 +1,15 @@
 import CoreGraphics
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct MainWindowView: View {
-    enum SidebarTab: String, CaseIterable, Identifiable {
-        case displays = "Displays"
-        case arrangement = "Arrangement"
-        case virtualScreens = "Virtual Screens"
-        case streaming = "PiP & Filters"
-        case ambient = "Ambient & Theme"
-
-        var id: String { rawValue }
-        var systemImage: String {
-            switch self {
-            case .displays: "display"
-            case .arrangement: "rectangle.3.group"
-            case .virtualScreens: "plus.rectangle.on.rectangle"
-            case .streaming: "pip"
-            case .ambient: "circle.lefthalf.filled"
-            }
-        }
-    }
-
     @Bindable var appState: AppState
-    @State private var selectedTab: SidebarTab? = .displays
     @State private var selectedDisplayID: CGDirectDisplayID?
     @State private var showAllResolutions = false
     @State private var virtualHiDPIPresetWidth = 1920
     @State private var virtualHiDPIPresetHeight = 1080
+    @State private var openAtLogin = (SMAppService.mainApp.status == .enabled)
 
     // Virtual Screen creation state
     @State private var newVirtualName = "Virtual Display"
@@ -42,14 +24,14 @@ struct MainWindowView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarTab.allCases, selection: $selectedTab) { tab in
+            List(SidebarTab.allCases, selection: $appState.selectedTab) { tab in
                 Label(tab.rawValue, systemImage: tab.systemImage)
                     .tag(tab)
             }
             .navigationSplitViewColumnWidth(min: 195, ideal: 215)
         } detail: {
             Group {
-                switch selectedTab ?? .displays {
+                switch appState.selectedTab ?? .displays {
                 case .displays:
                     displaysDetail
                 case .arrangement:
@@ -62,7 +44,7 @@ struct MainWindowView: View {
                     ambientAndThemeDetail
                 }
             }
-            .navigationTitle((selectedTab ?? .displays).rawValue)
+            .navigationTitle((appState.selectedTab ?? .displays).rawValue)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -149,23 +131,38 @@ struct MainWindowView: View {
                                     )
 
                                 if display.isMain {
-                                    RoundedRectangle(cornerRadius: 1)
-                                        .fill(.white.opacity(0.88))
-                                        .frame(width: display.isBuiltIn ? 70 : 88, height: 3.5)
-                                        .padding(.top, 3)
+                                    ZStack(alignment: .top) {
+                                        RoundedRectangle(cornerRadius: 1)
+                                            .fill(.white.opacity(0.88))
+                                            .frame(width: display.isBuiltIn ? 70 : 88, height: 3.5)
+                                        if display.hasNotch {
+                                            UnevenRoundedRectangle(bottomLeadingRadius: 2.5, bottomTrailingRadius: 2.5)
+                                                .fill(.black)
+                                                .frame(width: 14, height: 4.5)
+                                        }
+                                    }
+                                    .padding(.top, 3)
+                                } else if display.hasNotch {
+                                    UnevenRoundedRectangle(bottomLeadingRadius: 2.5, bottomTrailingRadius: 2.5)
+                                        .fill(.black)
+                                        .frame(width: 14, height: 4.5)
+                                        .padding(.top, 1)
                                 }
                             }
 
-                            VStack(spacing: 1) {
+                            HStack(spacing: 4) {
+                                Image(systemName: display.symbolName)
+                                    .font(.caption2)
+                                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                                 Text(display.name)
                                     .font(.caption.weight(isSelected ? .semibold : .regular))
                                     .foregroundStyle(isSelected ? .primary : .secondary)
                                     .lineLimit(1)
-                                if let mode = display.currentMode {
-                                    Text(mode.resolutionLabel)
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(.tertiary)
-                                }
+                            }
+                            if let mode = display.currentMode {
+                                Text(mode.resolutionLabel)
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.tertiary)
                             }
                         }
                         .padding(.horizontal, 12)
@@ -176,6 +173,8 @@ struct MainWindowView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(display.name)
+                    .accessibilityValue(display.currentMode?.resolutionLabel ?? "")
                 }
             }
             .padding(.horizontal, 20)
@@ -597,9 +596,18 @@ struct MainWindowView: View {
                 }
 
                 if let error = appState.streamManager.lastError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    HStack {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                        Spacer()
+                        Button("Open Privacy & Security…") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                        .controlSize(.small)
+                    }
                 }
             } header: {
                 Text("Picture-in-Picture Stream (ScreenCaptureKit)")
@@ -762,6 +770,21 @@ struct MainWindowView: View {
                 LabeledContent("External DDC Volume", value: "⌥⌘→ / ⌥⌘←")
             } header: {
                 Text("Keyboard Shortcuts & OSD")
+            }
+
+            Section("General") {
+                Toggle("Open at Login", isOn: $openAtLogin)
+                    .onChange(of: openAtLogin) { _, enabled in
+                        do {
+                            if enabled {
+                                try SMAppService.mainApp.register()
+                            } else {
+                                try SMAppService.mainApp.unregister()
+                            }
+                        } catch {
+                            openAtLogin = (SMAppService.mainApp.status == .enabled)
+                        }
+                    }
             }
         }
         .formStyle(.grouped)

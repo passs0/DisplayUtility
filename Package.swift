@@ -25,7 +25,9 @@ let package = Package(
                 .linkedFramework("Metal"),
                 .linkedFramework("QuartzCore"),
                 .linkedFramework("ColorSync"),
-                .linkedFramework("Carbon")
+                .linkedFramework("Carbon"),
+                .linkedFramework("AppIntents"),
+                .linkedFramework("ServiceManagement")
             ]
         )
     ]

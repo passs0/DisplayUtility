@@ -40,6 +40,7 @@ struct DisplayInfo: Identifiable, @unchecked Sendable {
     let serialNumber: UInt32
     let isBuiltIn: Bool
     let isMain: Bool
+    let hasNotch: Bool
     var bounds: CGRect
     var rotation: Int
     var currentMode: DisplayModeDescriptor?
@@ -52,5 +53,12 @@ struct DisplayInfo: Identifiable, @unchecked Sendable {
 
     var uniqueKey: String {
         "\(vendorNumber)-\(modelNumber)-\(serialNumber)-\(isBuiltIn ? "builtin" : "ext")"
+    }
+
+    var symbolName: String {
+        if isBuiltIn {
+            return hasNotch ? "macbook.gen2" : "laptopcomputer"
+        }
+        return "display"
     }
 }

@@ -94,7 +94,7 @@ struct MenuBarView: View {
             ForEach(appState.displayManager.displays) { display in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Image(systemName: display.isBuiltIn ? "laptopcomputer" : "display")
+                        Image(systemName: display.symbolName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(display.name)
@@ -114,6 +114,8 @@ struct MenuBarView: View {
                             }
                             .buttonStyle(.plain)
                             .help("Toggle Notch Area")
+                            .accessibilityLabel("Include Notch Area")
+                            .accessibilityValue(appState.displayManager.isNotchAreaIncluded(for: display) ? "On" : "Off")
                         }
                         if let mode = display.currentMode {
                             Text(mode.resolutionLabel)
@@ -178,6 +180,7 @@ struct MenuBarView: View {
                                     .foregroundStyle(display.isMuted ? .red : .secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(display.isMuted ? "Unmute \(display.name)" : "Mute \(display.name)")
 
                             Slider(
                                 value: Binding(
@@ -210,6 +213,7 @@ struct MenuBarView: View {
             }
             .buttonStyle(.borderless)
             .font(.subheadline)
+            .keyboardShortcut(",", modifiers: .command)
 
             Spacer()
 
@@ -219,6 +223,7 @@ struct MenuBarView: View {
             .buttonStyle(.borderless)
             .font(.subheadline)
             .foregroundStyle(.secondary)
+            .keyboardShortcut("q", modifiers: .command)
         }
     }
 }

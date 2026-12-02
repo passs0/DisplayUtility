@@ -121,10 +121,22 @@ struct ArrangementCanvasView: View {
                 )
 
             if display.isMain {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(.white.opacity(0.9))
-                    .frame(width: tileWidth - 8, height: 4)
-                    .padding(.top, 3)
+                ZStack(alignment: .top) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(.white.opacity(0.9))
+                        .frame(width: tileWidth - 8, height: 4)
+                    if display.hasNotch {
+                        UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3)
+                            .fill(.black.opacity(0.9))
+                            .frame(width: min(16, tileWidth * 0.2), height: 4.5)
+                    }
+                }
+                .padding(.top, 3)
+            } else if display.hasNotch {
+                UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3)
+                    .fill(.black.opacity(0.9))
+                    .frame(width: min(16, tileWidth * 0.2), height: 4.5)
+                    .padding(.top, 1)
             }
 
             VStack(spacing: 2) {
