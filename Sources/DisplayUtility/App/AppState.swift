@@ -49,6 +49,9 @@ final class AppState {
     }
 
     func syncHotkeySetting() {
+        if settings.globalHotkeysEnabled && !hotkeyOSDService.hasAccessibilityPermission {
+            hotkeyOSDService.requestAccessibilityPermission()
+        }
         hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
     }
 
@@ -92,6 +95,9 @@ final class AppState {
             return (target.name, Double(next) / 100.0, target.isMuted)
         }
 
+        if settings.globalHotkeysEnabled && !hotkeyOSDService.hasAccessibilityPermission {
+            hotkeyOSDService.requestAccessibilityPermission()
+        }
         hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
     }
 
@@ -116,16 +122,20 @@ final class AppState {
         guard settings.syncBrightnessWithBuiltIn,
               let builtIn = displayManager.displays.first(where: { $0.isBuiltIn }),
               let current = displayManager.brightnessController.getBuiltInBrightness(displayID: builtIn.id) else {
+            lastBuiltInBrightness = nil
             return
         }
-        if let prev = lastBuiltInBrightness, abs(prev - current) <= 0.015 {
+        guard let prev = lastBuiltInBrightness else {
+            // Establish baseline without overwriting the external monitor's current brightness.
+            lastBuiltInBrightness = current
             return
         }
+        let delta = current - prev
+        guard abs(delta) > 0.04 else { return }
         lastBuiltInBrightness = current
         for display in displayManager.displays where !display.isBuiltIn {
-            if abs(display.brightness - current) > 0.015 {
-                displayManager.setBrightness(current, for: display.id)
-            }
+            let next = max(0.35, min(1.0, display.brightness + delta))
+            displayManager.setBrightness(next, for: display.id)
         }
     }
 
