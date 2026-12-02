@@ -27,6 +27,7 @@ final class AppSettings {
         static let excludedExternalDisplayIDs = "excludedExternalDisplayIDs"
         static let configProtectionEnabled = "configProtectionEnabled"
         static let globalHotkeysEnabled = "globalHotkeysEnabled"
+        static let syncBrightnessWithBuiltIn = "syncBrightnessWithBuiltIn"
         static let savedSnapshots = "savedDisplaySnapshots"
     }
 
@@ -84,6 +85,10 @@ final class AppSettings {
         didSet { defaults.set(globalHotkeysEnabled, forKey: Keys.globalHotkeysEnabled) }
     }
 
+    var syncBrightnessWithBuiltIn: Bool {
+        didSet { defaults.set(syncBrightnessWithBuiltIn, forKey: Keys.syncBrightnessWithBuiltIn) }
+    }
+
     var savedSnapshots: [String: ProtectedDisplaySnapshot] {
         didSet {
             if let data = try? JSONEncoder().encode(savedSnapshots) {
@@ -105,7 +110,8 @@ final class AppSettings {
             Keys.appearanceHysteresisLux: 15.0,
             Keys.appearanceDebounceSeconds: 4.0,
             Keys.configProtectionEnabled: false,
-            Keys.globalHotkeysEnabled: true
+            Keys.globalHotkeysEnabled: true,
+            Keys.syncBrightnessWithBuiltIn: false
         ])
 
         self.ambientDimmingEnabled = defaults.bool(forKey: Keys.ambientDimmingEnabled)
@@ -120,6 +126,7 @@ final class AppSettings {
         self.appearanceDebounceSeconds = defaults.double(forKey: Keys.appearanceDebounceSeconds)
         self.configProtectionEnabled = defaults.bool(forKey: Keys.configProtectionEnabled)
         self.globalHotkeysEnabled = defaults.bool(forKey: Keys.globalHotkeysEnabled)
+        self.syncBrightnessWithBuiltIn = defaults.bool(forKey: Keys.syncBrightnessWithBuiltIn)
 
         let savedIDs = defaults.array(forKey: Keys.excludedExternalDisplayIDs) as? [Int] ?? []
         self.excludedExternalDisplayIDs = Set(savedIDs.map(UInt32.init))

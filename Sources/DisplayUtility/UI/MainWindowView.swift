@@ -117,50 +117,17 @@ struct MainWindowView: View {
                         selectedDisplayID = display.id
                     } label: {
                         VStack(spacing: 8) {
-                            ZStack(alignment: .top) {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color.accentColor.opacity(0.45), Color.indigo.opacity(0.35)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .frame(width: display.isBuiltIn ? 78 : 96, height: 54)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                            .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.25), lineWidth: isSelected ? 2.5 : 1)
-                                    )
+                            Image(systemName: display.symbolName)
+                                .font(.system(size: 32, weight: .light))
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                                .frame(width: 84, height: 50)
 
-                                if display.isMain {
-                                    ZStack(alignment: .top) {
-                                        RoundedRectangle(cornerRadius: 1)
-                                            .fill(.white.opacity(0.88))
-                                            .frame(width: display.isBuiltIn ? 70 : 88, height: 3.5)
-                                        if display.hasNotch {
-                                            UnevenRoundedRectangle(bottomLeadingRadius: 2.5, bottomTrailingRadius: 2.5)
-                                                .fill(.black)
-                                                .frame(width: 14, height: 4.5)
-                                        }
-                                    }
-                                    .padding(.top, 3)
-                                } else if display.hasNotch {
-                                    UnevenRoundedRectangle(bottomLeadingRadius: 2.5, bottomTrailingRadius: 2.5)
-                                        .fill(.black)
-                                        .frame(width: 14, height: 4.5)
-                                        .padding(.top, 1)
-                                }
-                            }
+                            Text(display.name)
+                                .font(.caption.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? .primary : .secondary)
+                                .lineLimit(1)
 
-                            HStack(spacing: 4) {
-                                Image(systemName: display.symbolName)
-                                    .font(.caption2)
-                                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                                Text(display.name)
-                                    .font(.caption.weight(isSelected ? .semibold : .regular))
-                                    .foregroundStyle(isSelected ? .primary : .secondary)
-                                    .lineLimit(1)
-                            }
                             if let mode = display.currentMode {
                                 Text(mode.resolutionLabel)
                                     .font(.caption2.monospacedDigit())
@@ -359,7 +326,7 @@ struct MainWindowView: View {
             }
 
             if !display.isBuiltIn && display.supportsDDC {
-                Section("Display Audio (DDC/CI)") {
+                Section("Display Audio & Input (DDC/CI)") {
                     LabeledContent("Volume") {
                         HStack(spacing: 10) {
                             Button {
@@ -385,6 +352,17 @@ struct MainWindowView: View {
                                 .frame(width: 42, alignment: .trailing)
                         }
                         .frame(maxWidth: 320)
+                    }
+
+                    LabeledContent("Input Source") {
+                        Menu("Switch Input…") {
+                            ForEach(DisplayManager.commonInputSources, id: \.code) { source in
+                                Button(source.name) {
+                                    appState.displayManager.setInputSource(source.code, for: display.id)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: 160, alignment: .trailing)
                     }
                 }
             }
@@ -718,6 +696,7 @@ struct MainWindowView: View {
             }
 
             Section {
+                Toggle("Sync External Brightness with Built-in Display", isOn: $appState.settings.syncBrightnessWithBuiltIn)
                 Toggle("Dim External Monitors Automatically", isOn: $appState.settings.ambientDimmingEnabled)
 
                 LabeledContent("Minimum Brightness") {
@@ -829,6 +808,23 @@ struct MainWindowView: View {
                             openAtLogin = (SMAppService.mainApp.status == .enabled)
                         }
                     }
+
+                HStack {
+                    Button(appState.updateService.isChecking ? "Checking…" : "Check for Updates…") {
+                        Task { await appState.updateService.checkForUpdates() }
+                    }
+                    .disabled(appState.updateService.isChecking)
+                    Spacer()
+                    if let status = appState.updateService.statusMessage {
+                        Text(status)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("v\(appState.updateService.currentVersion)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .formStyle(.grouped)

@@ -208,6 +208,19 @@ final class DisplayManager {
         refreshDisplays()
     }
 
+    static let commonInputSources: [(code: Int, name: String)] = [
+        (0x11, "HDMI 1"),
+        (0x12, "HDMI 2"),
+        (0x0F, "DisplayPort 1"),
+        (0x10, "DisplayPort 2"),
+        (0x1B, "USB-C")
+    ]
+
+    func setInputSource(_ code: Int, for displayID: CGDirectDisplayID) {
+        guard let display = displays.first(where: { $0.id == displayID }), display.supportsDDC else { return }
+        ddcController.writeVCP(displayID: displayID, code: .inputSource, value: code)
+    }
+
     // MARK: - Notch & Logical Resolution Helpers
 
     func uniqueLogicalModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {

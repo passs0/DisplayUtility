@@ -34,9 +34,11 @@ final class AppState {
     var edrOverlayService = EDROverlayService()
     var colorProfileService = ColorProfileService()
     let hotkeyOSDService = HotkeyOSDService()
+    var updateService = UpdateService()
 
     private var pollingTask: Task<Void, Never>?
     private var lastDisplayIDs: Set<CGDirectDisplayID> = []
+    private var lastBuiltInBrightness: Double?
 
     init() {
         lastDisplayIDs = Set(displayManager.displays.map(\.id))
@@ -84,9 +86,27 @@ final class AppState {
             while !Task.isCancelled {
                 guard let self else { return }
                 self.tickAmbientServices()
+                self.tickBrightnessSync()
                 self.checkDisplayProtection()
                 let interval = max(0.5, self.settings.ambientPollingInterval)
                 try? await Task.sleep(for: .seconds(interval))
+            }
+        }
+    }
+
+    private func tickBrightnessSync() {
+        guard settings.syncBrightnessWithBuiltIn,
+              let builtIn = displayManager.displays.first(where: { $0.isBuiltIn }),
+              let current = displayManager.brightnessController.getBuiltInBrightness(displayID: builtIn.id) else {
+            return
+        }
+        if let prev = lastBuiltInBrightness, abs(prev - current) <= 0.015 {
+            return
+        }
+        lastBuiltInBrightness = current
+        for display in displayManager.displays where !display.isBuiltIn {
+            if abs(display.brightness - current) > 0.015 {
+                displayManager.setBrightness(current, for: display.id)
             }
         }
     }

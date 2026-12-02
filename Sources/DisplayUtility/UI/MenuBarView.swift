@@ -7,6 +7,7 @@ struct MenuBarView: View {
         case refreshRate = "Refresh Rate"
         case displayModes = "Display Mode"
         case rotation = "Rotation"
+        case inputSource = "Input Source"
         case colorProfile = "Color Profile"
         case pip = "Picture in Picture"
         case virtualScreens = "Virtual Screens"
@@ -232,6 +233,16 @@ struct MenuBarView: View {
                     .controlSize(.small)
             }
 
+            HStack {
+                Label("Sync with Built-in Brightness", systemImage: "sun.max")
+                    .font(.body)
+                Spacer()
+                Toggle("", isOn: $appState.settings.syncBrightnessWithBuiltIn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+
             HStack(spacing: 8) {
                 Label("Auto Dark / Light Mode", systemImage: "circle.lefthalf.filled")
                     .font(.body)
@@ -274,6 +285,13 @@ struct MenuBarView: View {
                         badge: display.rotation == 0 ? "Standard" : "\(display.rotation)°",
                         systemImage: "rotate.right"
                     )
+                    if display.supportsDDC {
+                        submenuTrigger(
+                            id: .inputSource,
+                            badge: "",
+                            systemImage: "rectangle.connected.to.line.below"
+                        )
+                    }
                 }
 
                 submenuTrigger(
@@ -387,6 +405,17 @@ struct MenuBarView: View {
                     ForEach([(0, "Standard (0°)"), (90, "90°"), (180, "180°"), (270, "270°")], id: \.0) { angle, label in
                         submenuOptionButton(label: label, isSelected: display.rotation == angle) {
                             appState.displayManager.setRotation(angle, for: display.id)
+                        }
+                    }
+                }
+            }
+
+        case .inputSource:
+            if let display = activeDisplay {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(DisplayManager.commonInputSources, id: \.code) { source in
+                        submenuOptionButton(label: source.name, isSelected: false) {
+                            appState.displayManager.setInputSource(source.code, for: display.id)
                         }
                     }
                 }
