@@ -16,6 +16,7 @@ struct MenuBarView: View {
 
     @Bindable var appState: AppState
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @State private var activeSubmenu: Submenu?
     @State private var selectedDisplayID: CGDirectDisplayID?
     @State private var draftResolutionIndices: [CGDirectDisplayID: Int] = [:]
@@ -648,6 +649,7 @@ struct MenuBarView: View {
     private var footerSection: some View {
         VStack(alignment: .leading, spacing: 2) {
             HoverMenuRow {
+                dismiss()
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
             } label: {
@@ -663,6 +665,7 @@ struct MenuBarView: View {
             .keyboardShortcut(",", modifiers: .command)
 
             HoverMenuRow {
+                dismiss()
                 Task { await appState.updateService.checkForUpdates(presentIfUpToDate: true) }
             } label: {
                 Text("Check for Updates…")
