@@ -188,6 +188,91 @@ final class DisplayManager {
         applyOrigins(shifted)
     }
 
+    // MARK: - Notch & Logical Resolution Helpers
+
+    func uniqueLogicalModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
+        var byWidth: [Int: DisplayModeDescriptor] = [:]
+        let sorted = display.availableModes.sorted { lhs, rhs in
+            if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
+            if lhs.refreshRate != rhs.refreshRate { return lhs.refreshRate > rhs.refreshRate }
+            return lhs.height > rhs.height
+        }
+        for mode in sorted where byWidth[mode.width] == nil {
+            byWidth[mode.width] = mode
+        }
+        return byWidth.values.sorted { $0.width < $1.width }
+    }
+
+    func hasNotchVariants(for display: DisplayInfo) -> Bool {
+        guard display.isBuiltIn, let current = display.currentMode else { return false }
+        let heights = Set(display.availableModes.filter { $0.width == current.width }.map(\.height))
+        return heights.count >= 2
+    }
+
+    func isNotchAreaIncluded(for display: DisplayInfo) -> Bool {
+        guard let current = display.currentMode else { return true }
+        let heights = display.availableModes.filter { $0.width == current.width }.map(\.height)
+        guard let maxH = heights.max(), let minH = heights.min(), maxH != minH else { return true }
+        return current.height == maxH
+    }
+
+    func setNotchAreaIncluded(_ included: Bool, for displayID: CGDirectDisplayID) {
+        guard let display = displays.first(where: { $0.id == displayID }),
+              let current = display.currentMode else { return }
+        let matchingWidth = display.availableModes.filter {
+            $0.width == current.width && $0.isHiDPI == current.isHiDPI
+        }
+        let targetHeight = included ? matchingWidth.map(\.height).max() : matchingWidth.map(\.height).min()
+        if let targetHeight,
+           let targetMode = matchingWidth.first(where: {
+               $0.height == targetHeight && abs($0.refreshRate - current.refreshRate) < 1.0
+           }) ?? matchingWidth.first(where: { $0.height == targetHeight }) {
+            applyDisplayMode(targetMode, for: displayID)
+        }
+    }
+
+    // MARK: - Configuration Protection
+
+    func captureSnapshots() -> [String: ProtectedDisplaySnapshot] {
+        var result: [String: ProtectedDisplaySnapshot] = [:]
+        for display in displays {
+            guard let mode = display.currentMode else { continue }
+            result[display.uniqueKey] = ProtectedDisplaySnapshot(
+                width: mode.width,
+                height: mode.height,
+                refreshRate: mode.refreshRate,
+                isHiDPI: mode.isHiDPI,
+                originX: display.bounds.origin.x,
+                originY: display.bounds.origin.y
+            )
+        }
+        return result
+    }
+
+    func restoreSnapshots(_ snapshots: [String: ProtectedDisplaySnapshot]) {
+        var pendingOrigins: [CGDirectDisplayID: CGPoint] = [:]
+        for display in displays {
+            guard let snap = snapshots[display.uniqueKey] else { continue }
+            if let current = display.currentMode,
+               (current.width != snap.width || current.height != snap.height || abs(current.refreshRate - snap.refreshRate) > 0.5) {
+                if let match = display.availableModes.first(where: {
+                    $0.width == snap.width &&
+                    $0.height == snap.height &&
+                    $0.isHiDPI == snap.isHiDPI &&
+                    abs($0.refreshRate - snap.refreshRate) < 1.0
+                }) {
+                    applyDisplayMode(match, for: display.id)
+                }
+            }
+            if abs(display.bounds.origin.x - snap.originX) > 2 || abs(display.bounds.origin.y - snap.originY) > 2 {
+                pendingOrigins[display.id] = CGPoint(x: snap.originX, y: snap.originY)
+            }
+        }
+        if !pendingOrigins.isEmpty {
+            applyOrigins(pendingOrigins)
+        }
+    }
+
     // MARK: - Private Helpers
 
     private func availableModes(for displayID: CGDirectDisplayID) -> [DisplayModeDescriptor] {

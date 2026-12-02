@@ -37,6 +37,7 @@ struct MainWindowView: View {
 
     // PiP / Stream state
     @State private var selectedStreamTargetID: String?
+    @State private var streamPresentationDisplayID: CGDirectDisplayID?
     @State private var showingLUTImporter = false
 
     var body: some View {
@@ -209,6 +210,13 @@ struct MainWindowView: View {
 
                 Toggle("Show all resolutions", isOn: $showAllResolutions)
 
+                if appState.displayManager.hasNotchVariants(for: display) {
+                    Toggle("Include Notch Area", isOn: Binding(
+                        get: { appState.displayManager.isNotchAreaIncluded(for: display) },
+                        set: { appState.displayManager.setNotchAreaIncluded($0, for: display.id) }
+                    ))
+                }
+
                 if showAllResolutions, let current = display.currentMode {
                     Picker("Resolution", selection: Binding(
                         get: { current },
@@ -373,6 +381,19 @@ struct MainWindowView: View {
                 }
             }
 
+            Section("Color Profile") {
+                let currentURL = appState.colorProfileService.currentProfileURL(for: display.id)
+                Picker("ColorSync Profile", selection: Binding(
+                    get: { currentURL },
+                    set: { appState.colorProfileService.setProfile($0, for: display.id) }
+                )) {
+                    Text("Display Default").tag(URL?.none)
+                    ForEach(appState.colorProfileService.installedProfiles) { profile in
+                        Text(profile.name).tag(Optional(profile.url))
+                    }
+                }
+            }
+
             Section("Hardware Details") {
                 LabeledContent("Control Protocol", value: display.isBuiltIn ? "Apple DisplayServices" : (display.supportsDDC ? "DDC/CI (IOAVService)" : "Software Gamma"))
                 LabeledContent("Display ID", value: "\(display.id)")
@@ -425,18 +446,7 @@ struct MainWindowView: View {
     }
 
     private func representativeResolutionModes(for display: DisplayInfo) -> [DisplayModeDescriptor] {
-        // Deduplicate by width (eliminates notch-height variants like 1024x665 vs 1024x640), preferring HiDPI.
-        var byWidth: [Int: DisplayModeDescriptor] = [:]
-        let sorted = display.availableModes.sorted { lhs, rhs in
-            if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
-            if lhs.refreshRate != rhs.refreshRate { return lhs.refreshRate > rhs.refreshRate }
-            return lhs.height > rhs.height
-        }
-        for mode in sorted where byWidth[mode.width] == nil {
-            byWidth[mode.width] = mode
-        }
-
-        let ordered = byWidth.values.sorted { $0.width < $1.width }
+        let ordered = appState.displayManager.uniqueLogicalModes(for: display)
         guard ordered.count > 5 else { return ordered }
 
         // Pick 5 evenly-spaced presets from Larger Text to More Space.
@@ -553,20 +563,32 @@ struct MainWindowView: View {
                     Text("120 fps").tag(120)
                 }
 
+                Picker("Presentation", selection: $streamPresentationDisplayID) {
+                    Text("Floating PiP Window").tag(CGDirectDisplayID?.none)
+                    ForEach(appState.displayManager.displays) { display in
+                        Text("Full-Screen on \(display.name)").tag(Optional(display.id))
+                    }
+                }
+
                 HStack {
                     Button("Refresh Targets") {
                         Task { await appState.streamManager.refreshTargets() }
                     }
                     Spacer()
                     if appState.streamManager.isStreaming {
-                        Button("Stop PiP") {
+                        Button("Stop Stream") {
                             Task { await appState.streamManager.stopStreaming() }
                         }
                     } else {
-                        Button("Start PiP Stream") {
+                        Button(streamPresentationDisplayID == nil ? "Start PiP Stream" : "Stream Full-Screen") {
                             if let id = selectedStreamTargetID,
                                let target = appState.streamManager.availableTargets.first(where: { $0.id == id }) {
-                                Task { await appState.streamManager.startStreaming(target: target) }
+                                Task {
+                                    await appState.streamManager.startStreaming(
+                                        target: target,
+                                        fullscreenOnDisplayID: streamPresentationDisplayID
+                                    )
+                                }
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -714,6 +736,32 @@ struct MainWindowView: View {
                 Text("Automatic Appearance (DarkModeBuddy)")
             } footer: {
                 Text("Uses hysteresis and a sustain delay around the lux threshold to prevent rapid theme switching.")
+            }
+
+            Section {
+                Toggle("Protect Display Configuration", isOn: $appState.settings.configProtectionEnabled)
+                    .onChange(of: appState.settings.configProtectionEnabled) { _, enabled in
+                        if enabled { appState.saveProtectedConfiguration() }
+                    }
+                Button("Save Current Layout & Modes") {
+                    appState.saveProtectedConfiguration()
+                }
+                .disabled(!appState.settings.configProtectionEnabled)
+            } header: {
+                Text("Configuration Protection")
+            } footer: {
+                Text("Automatically restores saved resolutions, refresh rates, and display positions on wake or reconnect.")
+            }
+
+            Section {
+                Toggle("Global Brightness & Volume Hotkeys", isOn: $appState.settings.globalHotkeysEnabled)
+                    .onChange(of: appState.settings.globalHotkeysEnabled) { _, _ in
+                        appState.syncHotkeySetting()
+                    }
+                LabeledContent("External Brightness", value: "⌥⌘↑ / ⌥⌘↓")
+                LabeledContent("External DDC Volume", value: "⌥⌘→ / ⌥⌘←")
+            } header: {
+                Text("Keyboard Shortcuts & OSD")
             }
         }
         .formStyle(.grouped)

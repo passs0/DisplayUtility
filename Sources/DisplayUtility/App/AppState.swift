@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -11,11 +12,49 @@ final class AppState {
     let virtualDisplayService = VirtualDisplayService()
     var streamManager = StreamManager()
     var edrOverlayService = EDROverlayService()
+    var colorProfileService = ColorProfileService()
+    let hotkeyOSDService = HotkeyOSDService()
 
     private var pollingTask: Task<Void, Never>?
+    private var lastDisplayIDs: Set<CGDirectDisplayID> = []
 
     init() {
+        lastDisplayIDs = Set(displayManager.displays.map(\.id))
+        configureHotkeys()
         restartPollingLoop()
+    }
+
+    func syncHotkeySetting() {
+        hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
+    }
+
+    func saveProtectedConfiguration() {
+        settings.savedSnapshots = displayManager.captureSnapshots()
+    }
+
+    private func configureHotkeys() {
+        hotkeyOSDService.onAdjustExternalBrightness = { [weak self] delta in
+            guard let self else { return nil }
+            guard let target = self.displayManager.displays.first(where: { !$0.isBuiltIn })
+                    ?? self.displayManager.displays.first else {
+                return nil
+            }
+            let next = max(0.05, min(1.0, target.brightness + delta))
+            self.displayManager.setBrightness(next, for: target.id)
+            return (target.name, next)
+        }
+
+        hotkeyOSDService.onAdjustExternalVolume = { [weak self] delta in
+            guard let self else { return nil }
+            guard let target = self.displayManager.displays.first(where: { !$0.isBuiltIn && $0.supportsDDC }) else {
+                return nil
+            }
+            let next = max(0, min(100, target.ddcVolume + delta))
+            self.displayManager.setDDCVolume(next, for: target.id)
+            return (target.name, Double(next) / 100.0, target.isMuted)
+        }
+
+        hotkeyOSDService.setEnabled(settings.globalHotkeysEnabled)
     }
 
     func restartPollingLoop() {
@@ -24,8 +63,19 @@ final class AppState {
             while !Task.isCancelled {
                 guard let self else { return }
                 self.tickAmbientServices()
+                self.checkDisplayProtection()
                 let interval = max(0.5, self.settings.ambientPollingInterval)
                 try? await Task.sleep(for: .seconds(interval))
+            }
+        }
+    }
+
+    private func checkDisplayProtection() {
+        let currentIDs = Set(displayManager.displays.map(\.id))
+        if currentIDs != lastDisplayIDs {
+            lastDisplayIDs = currentIDs
+            if settings.configProtectionEnabled {
+                displayManager.restoreSnapshots(settings.savedSnapshots)
             }
         }
     }

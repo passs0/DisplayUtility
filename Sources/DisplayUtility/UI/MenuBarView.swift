@@ -14,7 +14,7 @@ struct MenuBarView: View {
             footerSection
         }
         .padding(14)
-        .frame(width: 320)
+        .frame(width: 330)
     }
 
     private var headerSection: some View {
@@ -101,6 +101,20 @@ struct MenuBarView: View {
                             .font(.subheadline.weight(.medium))
                             .lineLimit(1)
                         Spacer()
+                        if appState.displayManager.hasNotchVariants(for: display) {
+                            Button {
+                                let included = appState.displayManager.isNotchAreaIncluded(for: display)
+                                appState.displayManager.setNotchAreaIncluded(!included, for: display.id)
+                            } label: {
+                                Image(systemName: appState.displayManager.isNotchAreaIncluded(for: display)
+                                      ? "rectangle.topthird.inset.filled"
+                                      : "rectangle")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Toggle Notch Area")
+                        }
                         if let mode = display.currentMode {
                             Text(mode.resolutionLabel)
                                 .font(.caption2.monospacedDigit())
@@ -124,6 +138,34 @@ struct MenuBarView: View {
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .frame(width: 34, alignment: .trailing)
+                    }
+
+                    let logicalModes = appState.displayManager.uniqueLogicalModes(for: display)
+                    if logicalModes.count > 1, let current = display.currentMode {
+                        let currentIdx = logicalModes.firstIndex(where: { $0.width == current.width }) ?? 0
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Slider(
+                                value: Binding(
+                                    get: { Double(currentIdx) },
+                                    set: { newVal in
+                                        let idx = max(0, min(logicalModes.count - 1, Int(newVal.rounded())))
+                                        if idx != currentIdx {
+                                            appState.displayManager.applyDisplayMode(logicalModes[idx], for: display.id)
+                                        }
+                                    }
+                                ),
+                                in: 0...Double(logicalModes.count - 1),
+                                step: 1
+                            )
+                            .controlSize(.small)
+                            Text("\(logicalModes[currentIdx].width)p")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 34, alignment: .trailing)
+                        }
                     }
 
                     if !display.isBuiltIn && display.supportsDDC {

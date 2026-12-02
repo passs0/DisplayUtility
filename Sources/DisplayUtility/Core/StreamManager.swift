@@ -91,7 +91,7 @@ final class StreamManager: NSObject {
         }
     }
 
-    func startStreaming(target: ShareableTarget) async {
+    func startStreaming(target: ShareableTarget, fullscreenOnDisplayID: CGDirectDisplayID? = nil) async {
         await stopStreaming()
 
         let filter: SCContentFilter
@@ -110,7 +110,16 @@ final class StreamManager: NSObject {
         config.showsCursor = true
         config.queueDepth = 4
 
-        let window = StreamPreviewWindow(title: "PiP · \(target.title)", aspectSize: target.size)
+        let targetScreen = fullscreenOnDisplayID.flatMap { targetID in
+            NSScreen.screens.first { screen in
+                guard let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+                    return false
+                }
+                return CGDirectDisplayID(num.uint32Value) == targetID
+            }
+        }
+
+        let window = StreamPreviewWindow(title: "PiP · \(target.title)", aspectSize: target.size, fullscreenOn: targetScreen)
         window.delegate = self
         window.makeKeyAndOrderFront(nil)
         self.previewWindow = window

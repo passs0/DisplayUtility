@@ -23,7 +23,9 @@ let package = Package(
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("CoreVideo"),
                 .linkedFramework("Metal"),
-                .linkedFramework("QuartzCore")
+                .linkedFramework("QuartzCore"),
+                .linkedFramework("ColorSync"),
+                .linkedFramework("Carbon")
             ]
         )
     ]

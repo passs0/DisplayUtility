@@ -6,14 +6,23 @@ import QuartzCore
 final class StreamPreviewWindow: NSWindow {
     let metalLayer = CAMetalLayer()
 
-    init(title: String, aspectSize: CGSize) {
-        let initialWidth: CGFloat = 560
-        let ratio = aspectSize.width > 0 ? (aspectSize.height / aspectSize.width) : (9.0 / 16.0)
-        let initialHeight = max(180, (initialWidth * ratio).rounded())
+    init(title: String, aspectSize: CGSize, fullscreenOn screen: NSScreen? = nil) {
+        let initialRect: NSRect
+        let style: NSWindow.StyleMask
+        if let screen {
+            initialRect = screen.frame
+            style = [.borderless]
+        } else {
+            let initialWidth: CGFloat = 560
+            let ratio = aspectSize.width > 0 ? (aspectSize.height / aspectSize.width) : (9.0 / 16.0)
+            let initialHeight = max(180, (initialWidth * ratio).rounded())
+            initialRect = NSRect(x: 120, y: 120, width: initialWidth, height: initialHeight)
+            style = [.titled, .closable, .resizable, .fullSizeContentView]
+        }
 
         super.init(
-            contentRect: NSRect(x: 120, y: 120, width: initialWidth, height: initialHeight),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            contentRect: initialRect,
+            styleMask: style,
             backing: .buffered,
             defer: false
         )
@@ -21,15 +30,17 @@ final class StreamPreviewWindow: NSWindow {
         self.title = title
         self.titleVisibility = .hidden
         self.titlebarAppearsTransparent = true
-        self.isMovableByWindowBackground = true
-        self.isOpaque = false
-        self.backgroundColor = .clear
-        self.level = .floating
+        self.isMovableByWindowBackground = (screen == nil)
+        self.isOpaque = (screen != nil)
+        self.backgroundColor = (screen != nil) ? .black : .clear
+        self.level = (screen != nil) ? .normal : .floating
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         self.isReleasedWhenClosed = false
-        self.contentAspectRatio = NSSize(width: max(1, aspectSize.width), height: max(1, aspectSize.height))
+        if screen == nil {
+            self.contentAspectRatio = NSSize(width: max(1, aspectSize.width), height: max(1, aspectSize.height))
+        }
 
-        let container = MetalContainerView(metalLayer: metalLayer)
+        let container = MetalContainerView(metalLayer: metalLayer, cornerRadius: screen == nil ? 10 : 0)
         self.contentView = container
     }
 }
@@ -37,15 +48,15 @@ final class StreamPreviewWindow: NSWindow {
 private final class MetalContainerView: NSView {
     private let metalLayer: CAMetalLayer
 
-    init(metalLayer: CAMetalLayer) {
+    init(metalLayer: CAMetalLayer, cornerRadius: CGFloat) {
         self.metalLayer = metalLayer
         super.init(frame: .zero)
         self.wantsLayer = true
         self.metalLayer.device = MTLCreateSystemDefaultDevice()
         self.metalLayer.pixelFormat = .bgra8Unorm
         self.metalLayer.framebufferOnly = false
-        self.metalLayer.cornerRadius = 10
-        self.metalLayer.masksToBounds = true
+        self.metalLayer.cornerRadius = cornerRadius
+        self.metalLayer.masksToBounds = cornerRadius > 0
         self.metalLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
         self.layer = self.metalLayer
     }

@@ -1,6 +1,15 @@
 import Foundation
 import Observation
 
+struct ProtectedDisplaySnapshot: Codable, Equatable, Sendable {
+    var width: Int
+    var height: Int
+    var refreshRate: Double
+    var isHiDPI: Bool
+    var originX: Double
+    var originY: Double
+}
+
 @MainActor
 @Observable
 final class AppSettings {
@@ -16,6 +25,9 @@ final class AppSettings {
         static let appearanceHysteresisLux = "appearanceHysteresisLux"
         static let appearanceDebounceSeconds = "appearanceDebounceSeconds"
         static let excludedExternalDisplayIDs = "excludedExternalDisplayIDs"
+        static let configProtectionEnabled = "configProtectionEnabled"
+        static let globalHotkeysEnabled = "globalHotkeysEnabled"
+        static let savedSnapshots = "savedDisplaySnapshots"
     }
 
     private let defaults = UserDefaults.standard
@@ -64,6 +76,22 @@ final class AppSettings {
         didSet { defaults.set(Array(excludedExternalDisplayIDs).map(Int.init), forKey: Keys.excludedExternalDisplayIDs) }
     }
 
+    var configProtectionEnabled: Bool {
+        didSet { defaults.set(configProtectionEnabled, forKey: Keys.configProtectionEnabled) }
+    }
+
+    var globalHotkeysEnabled: Bool {
+        didSet { defaults.set(globalHotkeysEnabled, forKey: Keys.globalHotkeysEnabled) }
+    }
+
+    var savedSnapshots: [String: ProtectedDisplaySnapshot] {
+        didSet {
+            if let data = try? JSONEncoder().encode(savedSnapshots) {
+                defaults.set(data, forKey: Keys.savedSnapshots)
+            }
+        }
+    }
+
     init() {
         defaults.register(defaults: [
             Keys.ambientDimmingEnabled: false,
@@ -75,7 +103,9 @@ final class AppSettings {
             Keys.autoAppearanceEnabled: false,
             Keys.appearanceDarkThresholdLux: 35.0,
             Keys.appearanceHysteresisLux: 15.0,
-            Keys.appearanceDebounceSeconds: 4.0
+            Keys.appearanceDebounceSeconds: 4.0,
+            Keys.configProtectionEnabled: false,
+            Keys.globalHotkeysEnabled: true
         ])
 
         self.ambientDimmingEnabled = defaults.bool(forKey: Keys.ambientDimmingEnabled)
@@ -88,8 +118,17 @@ final class AppSettings {
         self.appearanceDarkThresholdLux = defaults.double(forKey: Keys.appearanceDarkThresholdLux)
         self.appearanceHysteresisLux = defaults.double(forKey: Keys.appearanceHysteresisLux)
         self.appearanceDebounceSeconds = defaults.double(forKey: Keys.appearanceDebounceSeconds)
+        self.configProtectionEnabled = defaults.bool(forKey: Keys.configProtectionEnabled)
+        self.globalHotkeysEnabled = defaults.bool(forKey: Keys.globalHotkeysEnabled)
 
         let savedIDs = defaults.array(forKey: Keys.excludedExternalDisplayIDs) as? [Int] ?? []
         self.excludedExternalDisplayIDs = Set(savedIDs.map(UInt32.init))
+
+        if let data = defaults.data(forKey: Keys.savedSnapshots),
+           let decoded = try? JSONDecoder().decode([String: ProtectedDisplaySnapshot].self, from: data) {
+            self.savedSnapshots = decoded
+        } else {
+            self.savedSnapshots = [:]
+        }
     }
 }
