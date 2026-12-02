@@ -29,7 +29,7 @@ struct MainWindowView: View {
                 Label(tab.rawValue, systemImage: tab.systemImage)
                     .tag(tab)
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200, maxWidth: 220)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 220)
         } detail: {
             Group {
                 switch appState.selectedTab ?? .displays {
