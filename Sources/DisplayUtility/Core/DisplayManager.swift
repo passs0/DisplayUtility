@@ -46,7 +46,6 @@ final class DisplayManager {
         }
 
         let externalIDs = displayIDs.filter { CGDisplayIsBuiltin($0) == 0 }
-        ddcController.refreshServices(for: externalIDs)
 
         let screenByID = Dictionary(
             uniqueKeysWithValues: NSScreen.screens.compactMap { screen -> (CGDirectDisplayID, NSScreen)? in
@@ -72,27 +71,15 @@ final class DisplayManager {
                 (current.map { c in Set(modes.filter { $0.width == c.width }.map(\.height)).count >= 2 } ?? false)
             )
 
-            var supportsDDC = false
-            var brightness = 1.0
-            var ddcVolume = 50
-            var isMuted = false
-
+            let existing = displays.first(where: { $0.id == id })
+            let supportsDDC = existing?.supportsDDC ?? false
+            let brightness: Double
             if isBuiltIn {
                 brightness = brightnessController.getBuiltInBrightness(displayID: id) ?? 1.0
             } else {
-                if let ddcBright = ddcController.readVCP(displayID: id, code: .brightness) {
-                    supportsDDC = true
-                    brightness = Double(ddcBright.current) / Double(max(ddcBright.max, 1))
-                }
-                if let vol = ddcController.readVCP(displayID: id, code: .volume) {
-                    ddcVolume = vol.current
-                }
-                if let mute = ddcController.readVCP(displayID: id, code: .mute) {
-                    isMuted = (mute.current == 1)
-                }
+                brightness = existing?.brightness ?? 1.0
             }
 
-            let existing = displays.first(where: { $0.id == id })
             let info = DisplayInfo(
                 id: id,
                 name: name,
@@ -107,9 +94,9 @@ final class DisplayManager {
                 currentMode: current,
                 availableModes: modes,
                 supportsDDC: supportsDDC,
-                brightness: existing?.usesSoftwareDimming == true ? existing!.brightness : brightness,
-                ddcVolume: ddcVolume,
-                isMuted: isMuted,
+                brightness: brightness,
+                ddcVolume: existing?.ddcVolume ?? 50,
+                isMuted: existing?.isMuted ?? false,
                 usesSoftwareDimming: existing?.usesSoftwareDimming ?? !supportsDDC
             )
             updated.append(info)
@@ -120,6 +107,24 @@ final class DisplayManager {
             if lhs.isBuiltIn != rhs.isBuiltIn { return lhs.isBuiltIn }
             if lhs.isMain != rhs.isMain { return lhs.isMain }
             return lhs.bounds.minX < rhs.bounds.minX
+        }
+
+        // Probe DDC off the main thread so UI and HID events never block.
+        if !externalIDs.isEmpty {
+            ddcController.probeExternalDisplays(externalIDs) { [weak self] results in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    for (id, ddc) in results {
+                        if let idx = self.displays.firstIndex(where: { $0.id == id }) {
+                            self.displays[idx].supportsDDC = true
+                            self.displays[idx].usesSoftwareDimming = false
+                            self.displays[idx].brightness = ddc.brightness
+                            self.displays[idx].ddcVolume = ddc.volume
+                            self.displays[idx].isMuted = ddc.muted
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -379,6 +384,15 @@ final class DisplayManager {
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
         if CGDisplayRegisterReconfigurationCallback(Self.reconfigurationCallback, selfPtr) == .success {
             callbackRegistered = true
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshDisplays()
+            }
         }
     }
 

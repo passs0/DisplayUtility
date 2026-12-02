@@ -60,11 +60,6 @@ final class AppState {
     }
 
     private func configureHotkeys() {
-        hotkeyOSDService.isCursorOnExternalDisplay = { [weak self] in
-            guard let self else { return false }
-            return self.displayManager.displayUnderCursor()?.isBuiltIn == false
-        }
-
         hotkeyOSDService.onAdjustExternalBrightness = { [weak self] delta in
             guard let self else { return nil }
             let cursorDisplay = self.displayManager.displayUnderCursor()
@@ -140,12 +135,35 @@ final class AppState {
     }
 
     private func checkDisplayProtection() {
+        cleanupOrphanedHiDPIMirrors()
         let currentIDs = Set(displayManager.displays.map(\.id))
         if currentIDs != lastDisplayIDs {
             lastDisplayIDs = currentIDs
             if settings.configProtectionEnabled {
                 displayManager.restoreSnapshots(settings.savedSnapshots)
             }
+        }
+    }
+
+    private func cleanupOrphanedHiDPIMirrors() {
+        let mirroredVirtuals = virtualDisplayService.activeDisplays.filter { $0.mirroredToDisplayID != nil }
+        guard !mirroredVirtuals.isEmpty else { return }
+
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return }
+        var onlineIDs = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetOnlineDisplayList(count, &onlineIDs, &count) == .success else { return }
+        let onlineSet = Set(onlineIDs)
+
+        var removedAny = false
+        for vDisplay in mirroredVirtuals {
+            if let physicalID = vDisplay.mirroredToDisplayID, !onlineSet.contains(physicalID) {
+                virtualDisplayService.removeVirtualDisplay(id: vDisplay.id)
+                removedAny = true
+            }
+        }
+        if removedAny {
+            displayManager.refreshDisplays()
         }
     }
 

@@ -44,42 +44,67 @@ final class DDCController: @unchecked Sendable {
         }
     }
 
+    func probeExternalDisplays(
+        _ externalDisplayIDs: [CGDirectDisplayID],
+        completion: @escaping @Sendable ([CGDirectDisplayID: (brightness: Double, volume: Int, muted: Bool)]) -> Void
+    ) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.refreshServicesSync(for: externalDisplayIDs)
+            var results: [CGDirectDisplayID: (brightness: Double, volume: Int, muted: Bool)] = [:]
+            for id in externalDisplayIDs {
+                if let bright = self.readVCPSync(displayID: id, code: .brightness) {
+                    let b = Double(bright.current) / Double(max(bright.max, 1))
+                    let vol = self.readVCPSync(displayID: id, code: .volume)?.current ?? 50
+                    let muted = (self.readVCPSync(displayID: id, code: .mute)?.current == 1)
+                    results[id] = (b, vol, muted)
+                }
+            }
+            DispatchQueue.main.async {
+                completion(results)
+            }
+        }
+    }
+
     func refreshServices(for externalDisplayIDs: [CGDirectDisplayID]) {
-        queue.sync {
-            for ptr in serviceCache.values {
-                Unmanaged<AnyObject>.fromOpaque(ptr).release()
-            }
-            serviceCache.removeAll()
+        queue.async { [weak self] in
+            self?.refreshServicesSync(for: externalDisplayIDs)
+        }
+    }
 
-            guard let createWithService, !externalDisplayIDs.isEmpty else { return }
+    private func refreshServicesSync(for externalDisplayIDs: [CGDirectDisplayID]) {
+        for ptr in serviceCache.values {
+            Unmanaged<AnyObject>.fromOpaque(ptr).release()
+        }
+        serviceCache.removeAll()
 
-            var iterator: io_iterator_t = 0
-            let matching = IOServiceMatching("DCPAVServiceProxy")
-            guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
-                return
-            }
-            defer { IOObjectRelease(iterator) }
+        guard let createWithService, !externalDisplayIDs.isEmpty else { return }
 
-            var avServices: [UnsafeMutableRawPointer] = []
-            while case let service = IOIteratorNext(iterator), service != 0 {
-                defer { IOObjectRelease(service) }
-                if let location = IORegistryEntryCreateCFProperty(service, "Location" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String,
-                   location == "Embedded" {
-                    continue
-                }
-                if let avService = createWithService(kCFAllocatorDefault, service) {
-                    avServices.append(avService)
-                }
-            }
+        var iterator: io_iterator_t = 0
+        let matching = IOServiceMatching("DCPAVServiceProxy")
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
+            return
+        }
+        defer { IOObjectRelease(iterator) }
 
-            // Map discovered external AVServices to active external CGDirectDisplayIDs.
-            for (index, displayID) in externalDisplayIDs.enumerated() where index < avServices.count {
-                serviceCache[displayID] = avServices[index]
+        var avServices: [UnsafeMutableRawPointer] = []
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            if let location = IORegistryEntryCreateCFProperty(service, "Location" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String,
+               location == "Embedded" {
+                continue
             }
-            if avServices.count > externalDisplayIDs.count {
-                for extraIndex in externalDisplayIDs.count..<avServices.count {
-                    Unmanaged<AnyObject>.fromOpaque(avServices[extraIndex]).release()
-                }
+            if let avService = createWithService(kCFAllocatorDefault, service) {
+                avServices.append(avService)
+            }
+        }
+
+        for (index, displayID) in externalDisplayIDs.enumerated() where index < avServices.count {
+            serviceCache[displayID] = avServices[index]
+        }
+        if avServices.count > externalDisplayIDs.count {
+            for extraIndex in externalDisplayIDs.count..<avServices.count {
+                Unmanaged<AnyObject>.fromOpaque(avServices[extraIndex]).release()
             }
         }
     }
@@ -90,34 +115,38 @@ final class DDCController: @unchecked Sendable {
 
     func readVCP(displayID: CGDirectDisplayID, code: VCPCode) -> (current: Int, max: Int)? {
         queue.sync {
-            guard let avService = serviceCache[displayID],
-                  let writeI2C,
-                  let readI2C else { return nil }
-
-            var sendData: [UInt8] = [0x51, 0x82, 0x01, code.rawValue, 0x00]
-            sendData[4] = Self.checksum(seed: 0x6E, bytes: sendData[0..<4])
-
-            for _ in 0..<2 {
-                var packet = sendData
-                let writeStatus = packet.withUnsafeMutableBufferPointer { buf -> IOReturn in
-                    guard let base = buf.baseAddress else { return kIOReturnBadArgument }
-                    return writeI2C(avService, 0x37, 0x51, base + 1, UInt32(buf.count - 1))
-                }
-                guard writeStatus == KERN_SUCCESS else { continue }
-
-                usleep(40_000)
-                var reply = [UInt8](repeating: 0, count: 11)
-                let readStatus = readI2C(avService, 0x37, 0x51, &reply, UInt32(reply.count))
-                guard readStatus == KERN_SUCCESS, reply[2] == 0x02, reply[4] == code.rawValue else {
-                    continue
-                }
-
-                let maxVal = (Int(reply[6]) << 8) | Int(reply[7])
-                let curVal = (Int(reply[8]) << 8) | Int(reply[9])
-                return (curVal, max(maxVal, 100))
-            }
-            return nil
+            readVCPSync(displayID: displayID, code: code)
         }
+    }
+
+    private func readVCPSync(displayID: CGDirectDisplayID, code: VCPCode) -> (current: Int, max: Int)? {
+        guard let avService = serviceCache[displayID],
+              let writeI2C,
+              let readI2C else { return nil }
+
+        var sendData: [UInt8] = [0x51, 0x82, 0x01, code.rawValue, 0x00]
+        sendData[4] = Self.checksum(seed: 0x6E, bytes: sendData[0..<4])
+
+        for _ in 0..<2 {
+            var packet = sendData
+            let writeStatus = packet.withUnsafeMutableBufferPointer { buf -> IOReturn in
+                guard let base = buf.baseAddress else { return kIOReturnBadArgument }
+                return writeI2C(avService, 0x37, 0x51, base + 1, UInt32(buf.count - 1))
+            }
+            guard writeStatus == KERN_SUCCESS else { continue }
+
+            usleep(40_000)
+            var reply = [UInt8](repeating: 0, count: 11)
+            let readStatus = readI2C(avService, 0x37, 0x51, &reply, UInt32(reply.count))
+            guard readStatus == KERN_SUCCESS, reply[2] == 0x02, reply[4] == code.rawValue else {
+                continue
+            }
+
+            let maxVal = (Int(reply[6]) << 8) | Int(reply[7])
+            let curVal = (Int(reply[8]) << 8) | Int(reply[9])
+            return (curVal, max(maxVal, 100))
+        }
+        return nil
     }
 
     func writeVCP(displayID: CGDirectDisplayID, code: VCPCode, value: Int) {

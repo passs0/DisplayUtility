@@ -9,7 +9,6 @@ import SwiftUI
 final class HotkeyOSDService {
     var onAdjustExternalBrightness: ((Double) -> (name: String, value: Double)?)?
     var onAdjustExternalVolume: ((Int) -> (name: String, value: Double, muted: Bool)?)?
-    var isCursorOnExternalDisplay: (() -> Bool)?
 
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var eventHandlerRef: EventHandlerRef?
@@ -68,9 +67,11 @@ final class HotkeyOSDService {
                 return Unmanaged.passUnretained(event)
             }
 
-            let onExternal = MainActor.assumeIsolated {
-                HotkeyOSDService.sharedInstance?.isCursorOnExternalDisplay?() ?? false
-            }
+            // Lock-free CoreGraphics check so the HID tap never touches @MainActor.
+            var hitDisplay: CGDirectDisplayID = 0
+            var hitCount: UInt32 = 0
+            let err = CGGetDisplaysWithPoint(event.location, 1, &hitDisplay, &hitCount)
+            let onExternal = (err == .success && hitCount > 0 && CGDisplayIsBuiltin(hitDisplay) == 0)
             guard onExternal else {
                 return Unmanaged.passUnretained(event)
             }
