@@ -100,14 +100,15 @@ struct MenuBarView: View {
             ForEach(appState.displayManager.displays) { display in
                 let isSelected = display.id == activeDisplay?.id
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Button {
                             selectedDisplayID = display.id
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 8) {
                                 Image(systemName: display.symbolName)
                                     .font(.subheadline)
                                     .foregroundStyle(isSelected ? .primary : .secondary)
+                                    .frame(width: 18)
                                 Text(display.name)
                                     .font(.body.weight(.medium))
                                     .lineLimit(1)
@@ -144,7 +145,7 @@ struct MenuBarView: View {
                         Image(systemName: "sun.max.fill")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .frame(width: 16)
+                            .frame(width: 18)
                         Slider(
                             value: Binding(
                                 get: { display.brightness },
@@ -167,7 +168,7 @@ struct MenuBarView: View {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .frame(width: 16)
+                                .frame(width: 18)
                             Slider(
                                 value: Binding(
                                     get: { Double(shownIdx) },
@@ -203,7 +204,7 @@ struct MenuBarView: View {
                                 Image(systemName: display.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                     .font(.subheadline)
                                     .foregroundStyle(display.isMuted ? .red : .secondary)
-                                    .frame(width: 16)
+                                    .frame(width: 18)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(display.isMuted ? "Unmute \(display.name)" : "Mute \(display.name)")
@@ -232,50 +233,44 @@ struct MenuBarView: View {
 
     private var automationTogglesSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("Ambient External Dimming", systemImage: "sun.min")
-                    .font(.body)
-                Spacer()
-                Toggle("", isOn: $appState.settings.ambientDimmingEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-
-            HStack {
-                Label("Sync with Built-in Brightness", systemImage: "sun.max")
-                    .font(.body)
-                Spacer()
-                Toggle("", isOn: $appState.settings.syncBrightnessWithBuiltIn)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-
-            HStack(spacing: 8) {
-                Label("Auto Dark / Light Mode", systemImage: "circle.lefthalf.filled")
-                    .font(.body)
-                Spacer()
-                Text(appState.appearanceService.currentAppearance.rawValue)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Toggle("", isOn: $appState.settings.autoAppearanceEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-
-            HStack {
-                Label("Keep Display Awake", systemImage: "cup.and.saucer")
-                    .font(.body)
-                Spacer()
-                Toggle("", isOn: $appState.keepAwakeService.isEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
+            toggleRow(title: "Ambient External Dimming", systemImage: "sun.min", isOn: $appState.settings.ambientDimmingEnabled)
+            toggleRow(title: "Sync with Built-in Brightness", systemImage: "sun.max", isOn: $appState.settings.syncBrightnessWithBuiltIn)
+            toggleRow(
+                title: "Auto Dark / Light Mode",
+                systemImage: "circle.lefthalf.filled",
+                trailingValue: appState.appearanceService.currentAppearance.rawValue,
+                isOn: $appState.settings.autoAppearanceEnabled
+            )
+            toggleRow(title: "Keep Display Awake", systemImage: "cup.and.saucer", isOn: $appState.keepAwakeService.isEnabled)
         }
         .padding(.horizontal, 6)
+    }
+
+    private func toggleRow(
+        title: String,
+        systemImage: String,
+        trailingValue: String? = nil,
+        isOn: Binding<Bool>
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(title)
+                .font(.body)
+                .lineLimit(1)
+            Spacer()
+            if let trailingValue {
+                Text(trailingValue)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
     }
 
     // MARK: - Submenu Navigation Rows
