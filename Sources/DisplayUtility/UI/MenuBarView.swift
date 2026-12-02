@@ -47,6 +47,7 @@ struct MenuBarView: View {
         .padding(.vertical, 10)
         .frame(width: 330)
         .fixedSize(horizontal: false, vertical: true)
+        .background(.thickMaterial)
         .onAppear {
             if selectedDisplayID == nil {
                 selectedDisplayID = appState.displayManager.displays.first?.id
@@ -107,7 +108,7 @@ struct MenuBarView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: display.symbolName)
                                     .font(.subheadline)
-                                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                                    .foregroundStyle(isSelected ? .primary : .secondary)
                                 Text(display.name)
                                     .font(.body.weight(.medium))
                                     .lineLimit(1)
