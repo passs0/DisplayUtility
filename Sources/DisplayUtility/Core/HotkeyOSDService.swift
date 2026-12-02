@@ -110,15 +110,16 @@ final class HotkeyOSDService {
         let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
             ?? NSScreen.main
             ?? NSScreen.screens.first
-        let size = NSSize(width: 240, height: 64)
+        let glassPad: CGFloat = 20
+        let size = NSSize(width: 240 + glassPad * 2, height: 64 + glassPad * 2)
         let origin: NSPoint
         if let screen {
             origin = NSPoint(
                 x: screen.visibleFrame.midX - size.width / 2,
-                y: screen.visibleFrame.minY + 72
+                y: screen.visibleFrame.minY + 72 - glassPad
             )
         } else {
-            origin = NSPoint(x: 400, y: 120)
+            origin = NSPoint(x: 400 - glassPad, y: 120 - glassPad)
         }
 
         let panel: NSPanel
@@ -137,11 +138,14 @@ final class HotkeyOSDService {
             panel.level = .statusBar
             panel.ignoresMouseEvents = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            panel.hasShadow = true
+            panel.hasShadow = false
             osdPanel = panel
         }
 
-        panel.contentView = NSHostingView(rootView: OSDHUDView(symbol: symbol, title: title, progress: progress))
+        let hosting = NSHostingView(rootView: OSDHUDView(symbol: symbol, title: title, progress: progress))
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        panel.contentView = hosting
         panel.alphaValue = 1.0
         panel.orderFrontRegardless()
 
@@ -193,5 +197,6 @@ private struct OSDHUDView: View {
         .padding(.vertical, 12)
         .frame(width: 240, height: 64)
         .appleGlassSurface(in: Capsule())
+        .padding(20)
     }
 }
