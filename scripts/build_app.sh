@@ -50,6 +50,11 @@ elif [ -f "$ROOT_DIR/assets/icon_mac.png" ]; then
     rm -rf "$ICONSET"
 fi
 
-codesign --force --sign - "$APP_BUNDLE"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-Monitors Code Signing}"
+if security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
+    codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
+else
+    codesign --force --sign - "$APP_BUNDLE"
+fi
 
 echo "Built $APP_BUNDLE"
