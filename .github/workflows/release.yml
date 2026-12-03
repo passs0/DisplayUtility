@@ -1,4 +1,4 @@
-name: Build & Release Display Utility
+name: Build & Release Monitors
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Build Display Utility.app
+      - name: Build Monitors.app
         run: |
           chmod +x scripts/build_app.sh
           ./scripts/build_app.sh
@@ -35,23 +35,23 @@ jobs:
           if [[ "$TAG" != v* ]]; then
             TAG="v$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
           fi
-          DMG_NAME="Display-Utility-${TAG}.dmg"
+          DMG_NAME="Monitors-${TAG}.dmg"
           mkdir -p dist/dmg_stage
-          cp -R "dist/Display Utility.app" dist/dmg_stage/
+          cp -R "dist/Monitors.app" dist/dmg_stage/
           ln -s /Applications dist/dmg_stage/Applications
-          hdiutil create -volname "Display Utility" -srcfolder dist/dmg_stage -ov -format UDZO "dist/$DMG_NAME"
+          hdiutil create -volname "Monitors" -srcfolder dist/dmg_stage -ov -format UDZO "dist/$DMG_NAME"
           rm -rf dist/dmg_stage
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DisplayUtility-macOS
-          path: dist/Display-Utility-*.dmg
+          name: Monitors-macOS
+          path: dist/Monitors-*.dmg
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/Display-Utility-*.dmg
-          name: "Display Utility ${{ github.ref_name }}"
+          files: dist/Monitors-*.dmg
+          name: "Monitors ${{ github.ref_name }}"
           generate_release_notes: true

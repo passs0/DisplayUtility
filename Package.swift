@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "DisplayUtility",
+    name: "Monitors",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "DisplayUtility", targets: ["DisplayUtility"])
+        .executable(name: "Monitors", targets: ["Monitors"])
     ],
     targets: [
         .executableTarget(
-            name: "DisplayUtility",
-            path: "Sources/DisplayUtility",
+            name: "Monitors",
+            path: "Sources/Monitors",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),

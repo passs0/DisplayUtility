@@ -100,7 +100,7 @@ struct ToggleKeepAwakeIntent: AppIntent {
     }
 }
 
-struct DisplayUtilityShortcuts: AppShortcutsProvider {
+struct MonitorsShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: SetExternalBrightnessIntent(),

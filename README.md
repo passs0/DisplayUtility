@@ -1,21 +1,21 @@
 <p align="center">
-  <img src="assets/icon_mac.png" width="160" height="160" alt="Display Utility Icon" />
+  <img src="assets/icon_mac.png" width="160" height="160" alt="Monitors Icon" />
 </p>
 
-<h1 align="center">Display Utility</h1>
+<h1 align="center">Monitors</h1>
 
 <p align="center">
   Native macOS display manager for brightness, hardware monitor controls, virtual screens, picture-in-picture streaming, and ambient auto-appearance.
 </p>
 
 <p align="center">
-  <a href="https://github.com/passs0/DisplayUtility/releases/latest"><img src="https://img.shields.io/github/v/release/passs0/DisplayUtility?label=Latest%20Release&color=007AFF" alt="Latest Release" /></a>
+  <a href="https://github.com/passs0/Monitors/releases/latest"><img src="https://img.shields.io/github/v/release/passs0/Monitors?label=Latest%20Release&color=007AFF" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/macOS-15.0%2B%20%7C%20Apple%20Silicon-black?logo=apple" alt="macOS 15.0+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <img src="assets/preview.png" width="680" alt="Display Utility" />
+  <img src="assets/preview.png" width="680" alt="Monitors" />
 </p>
 
 ---
@@ -32,11 +32,11 @@
 
 ## Install
 
-Download **`Display-Utility-v0.9.21.dmg`** from [Releases](https://github.com/passs0/DisplayUtility/releases/latest) and drag `Display Utility.app` to `/Applications`.
+Download **`Monitors-v1.0.0.dmg`** from [Releases](https://github.com/passs0/Monitors/releases/latest) and drag `Monitors.app` to `/Applications`.
 
 Or build from source:
 ```zsh
-git clone https://github.com/passs0/DisplayUtility.git && cd DisplayUtility
+git clone https://github.com/passs0/Monitors.git && cd Monitors
 ./scripts/build_app.sh
 ```
 

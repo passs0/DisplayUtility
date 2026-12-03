@@ -53,7 +53,7 @@ final class StreamManager: NSObject {
     }
 
     private let filterProcessor = VideoFilterProcessor()
-    private let videoQueue = DispatchQueue(label: "com.displayutility.stream", qos: .userInteractive)
+    private let videoQueue = DispatchQueue(label: "com.monitors.stream", qos: .userInteractive)
 
     private var stream: SCStream?
     private var previewWindow: StreamPreviewWindow?

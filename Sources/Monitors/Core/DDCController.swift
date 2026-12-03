@@ -20,7 +20,7 @@ final class DDCController: @unchecked Sendable {
     private let createWithService: CreateWithServiceFn?
     private let writeI2C: WriteI2CFn?
     private let readI2C: ReadI2CFn?
-    private let queue = DispatchQueue(label: "com.displayutility.ddc", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.monitors.ddc", qos: .userInitiated)
 
     private var serviceCache: [CGDirectDisplayID: UnsafeMutableRawPointer] = [:]
 

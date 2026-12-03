@@ -20,7 +20,7 @@ final class UpdateService {
 
     func checkForUpdates(presentIfUpToDate: Bool = false) async {
         guard !isChecking,
-              let url = URL(string: "https://api.github.com/repos/passs0/DisplayUtility/releases/latest") else {
+              let url = URL(string: "https://api.github.com/repos/passs0/Monitors/releases/latest") else {
             return
         }
 
@@ -31,7 +31,7 @@ final class UpdateService {
         do {
             var request = URLRequest(url: url, timeoutInterval: 10)
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            request.setValue("Display Utility", forHTTPHeaderField: "User-Agent")
+            request.setValue("Monitors", forHTTPHeaderField: "User-Agent")
             let (data, _) = try await URLSession.shared.data(for: request)
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             let latest = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
@@ -39,8 +39,8 @@ final class UpdateService {
             if isNewerVersion(latest, than: currentVersion), let releaseURL = URL(string: release.html_url) {
                 statusMessage = "Update available: v\(latest)"
                 let alert = NSAlert()
-                alert.messageText = "A new version of Display Utility is available."
-                alert.informativeText = "Display Utility \(latest) is available — you have \(currentVersion)."
+                alert.messageText = "A new version of Monitors is available."
+                alert.informativeText = "Monitors \(latest) is available — you have \(currentVersion)."
                 alert.addButton(withTitle: "Download")
                 alert.addButton(withTitle: "Later")
                 NSApp.activate(ignoringOtherApps: true)

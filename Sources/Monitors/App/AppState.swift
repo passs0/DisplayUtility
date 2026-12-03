@@ -113,6 +113,9 @@ final class AppState {
                 self.tickAmbientServices()
                 self.tickBrightnessSync()
                 self.checkDisplayProtection()
+                for display in self.displayManager.displays {
+                    self.displayManager.brightnessController.reapplyGammaIfDrifted(for: display)
+                }
                 let interval = max(0.5, self.settings.ambientPollingInterval)
                 try? await Task.sleep(for: .seconds(interval))
             }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct DisplayUtilityApp: App {
+struct MonitorsApp: App {
     @State private var appState = AppState()
     @State private var isMenuBarOpen = false
 
@@ -14,11 +14,11 @@ struct DisplayUtilityApp: App {
         } label: {
             Image(systemName: "display")
                 .symbolRenderingMode(isMenuBarOpen ? .hierarchical : .monochrome)
-                .accessibilityLabel("Display Utility")
+                .accessibilityLabel("Monitors")
         }
         .menuBarExtraStyle(.window)
 
-        Window("Display Utility", id: "main") {
+        Window("Monitors", id: "main") {
             MainWindowView(appState: appState)
         }
         .handlesExternalEvents(matching: ["*"])
@@ -26,7 +26,7 @@ struct DisplayUtilityApp: App {
         .defaultSize(width: 780, height: 560)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About Display Utility") {
+                Button("About Monitors") {
                     NSApp.activate(ignoringOtherApps: true)
                     NSApp.orderFrontStandardAboutPanel(nil)
                 }

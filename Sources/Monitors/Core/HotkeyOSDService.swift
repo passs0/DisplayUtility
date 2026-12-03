@@ -38,7 +38,7 @@ final class HotkeyOSDService {
             hasPromptedThisSession = true
             let alert = NSAlert()
             alert.messageText = "Accessibility Permission Required"
-            alert.informativeText = "Display Utility needs Accessibility permission to intercept F1/F2 brightness keys when your cursor is on an external monitor."
+            alert.informativeText = "Monitors needs Accessibility permission to intercept F1/F2 brightness keys when your cursor is on an external monitor."
             alert.addButton(withTitle: "Open Privacy Settings…")
             alert.addButton(withTitle: "Not Now")
             NSApp.activate(ignoringOtherApps: true)

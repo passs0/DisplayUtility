@@ -31,7 +31,7 @@ final class KeepAwakeService {
         let status = IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
             IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "Display Utility keeping display awake" as CFString,
+            "Monitors keeping display awake" as CFString,
             &id
         )
         if status == kIOReturnSuccess {

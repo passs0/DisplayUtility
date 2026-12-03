@@ -68,4 +68,22 @@ final class BrightnessController {
 
         CGSetDisplayTransferByTable(displayID, UInt32(tableSize), &table, &table, &table)
     }
+
+    func reapplyGammaIfDrifted(for display: DisplayInfo) {
+        guard !display.isBuiltIn,
+              display.usesSoftwareDimming || !display.supportsDDC,
+              display.brightness < 0.995 else {
+            return
+        }
+        let target = Float(max(0.35, min(1.0, display.brightness)))
+        var r = [CGGammaValue](repeating: 0, count: 256)
+        var g = r
+        var b = r
+        var count: UInt32 = 0
+        if CGGetDisplayTransferByTable(display.id, 256, &r, &g, &b, &count) == .success,
+           count == 256,
+           abs(r[255] - target) > 0.03 {
+            applyGammaDimming(factor: display.brightness, displayID: display.id)
+        }
+    }
 }
