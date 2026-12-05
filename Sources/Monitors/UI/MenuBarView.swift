@@ -140,6 +140,18 @@ struct MenuBarView: View {
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
+                        if !display.isBuiltIn && appState.displayManager.displays.count > 1 {
+                            Button {
+                                appState.displayManager.setDisplayEnabled(false, for: display.id)
+                            } label: {
+                                Image(systemName: "power")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Disconnect Display")
+                            .accessibilityLabel("Disconnect \(display.name)")
+                        }
                     }
 
                     HStack(spacing: 8) {
@@ -226,6 +238,25 @@ struct MenuBarView: View {
                                 .frame(width: 44, alignment: .trailing)
                         }
                     }
+                }
+                .padding(.horizontal, 6)
+            }
+
+            ForEach(appState.displayManager.disconnectedDisplays) { display in
+                HStack(spacing: 8) {
+                    Image(systemName: display.symbolName)
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 18)
+                    Text(display.name)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    Button("Reconnect") {
+                        appState.displayManager.setDisplayEnabled(true, for: display.id)
+                    }
+                    .controlSize(.small)
                 }
                 .padding(.horizontal, 6)
             }

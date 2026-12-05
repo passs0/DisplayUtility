@@ -7,13 +7,16 @@ import Observation
 @Observable
 final class DisplayManager {
     private(set) var displays: [DisplayInfo] = []
+    private(set) var disconnectedDisplays: [DisplayInfo] = []
 
     let ddcController = DDCController()
     let brightnessController: BrightnessController
 
     private typealias SetRotationFn = @convention(c) (CGDirectDisplayID, Int32) -> Int32
+    private typealias ConfigureEnabledFn = @convention(c) (CGDisplayConfigRef?, CGDirectDisplayID, Bool) -> Int32
     private let skyLightHandle: UnsafeMutableRawPointer?
     private let setRotationFn: SetRotationFn?
+    private let configureEnabledFn: ConfigureEnabledFn?
 
     @ObservationIgnored nonisolated(unsafe) private var callbackRegistered = false
 
@@ -21,6 +24,7 @@ final class DisplayManager {
         let slHandle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
         self.skyLightHandle = slHandle
         self.setRotationFn = slHandle.flatMap { unsafeBitCast(dlsym($0, "SLSSetDisplayRotation"), to: SetRotationFn?.self) }
+        self.configureEnabledFn = slHandle.flatMap { unsafeBitCast(dlsym($0, "SLSConfigureDisplayEnabled"), to: ConfigureEnabledFn?.self) }
         self.brightnessController = BrightnessController(ddcController: ddcController)
         refreshDisplays()
         registerReconfigurationCallback()
@@ -108,6 +112,8 @@ final class DisplayManager {
             if lhs.isMain != rhs.isMain { return lhs.isMain }
             return lhs.bounds.minX < rhs.bounds.minX
         }
+        let activeSet = Set(displays.map(\.id))
+        disconnectedDisplays.removeAll { activeSet.contains($0.id) }
 
         // Probe DDC off the main thread so UI and HID events never block.
         if !externalIDs.isEmpty {
@@ -211,6 +217,39 @@ final class DisplayManager {
         let validAngle = [0, 90, 180, 270].contains(angle) ? angle : 0
         _ = setRotationFn(displayID, Int32(validAngle))
         refreshDisplays()
+    }
+
+    func setDisplayEnabled(_ enabled: Bool, for displayID: CGDirectDisplayID) {
+        guard let configureEnabledFn else { return }
+        if !enabled {
+            // Never allow disconnecting the last active display.
+            guard displays.count > 1,
+                  let target = displays.first(where: { $0.id == displayID }) else {
+                return
+            }
+            var config: CGDisplayConfigRef?
+            guard CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+            if configureEnabledFn(config, displayID, false) == 0,
+               CGCompleteDisplayConfiguration(config, .forSession) == .success {
+                if !disconnectedDisplays.contains(where: { $0.id == displayID }) {
+                    disconnectedDisplays.append(target)
+                }
+                refreshDisplays()
+            } else {
+                CGCancelDisplayConfiguration(config)
+            }
+        } else {
+            var config: CGDisplayConfigRef?
+            guard CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+            if configureEnabledFn(config, displayID, true) == 0,
+               CGCompleteDisplayConfiguration(config, .forSession) == .success {
+                disconnectedDisplays.removeAll { $0.id == displayID }
+                refreshDisplays()
+            } else {
+                CGCancelDisplayConfiguration(config)
+                disconnectedDisplays.removeAll { $0.id == displayID }
+            }
+        }
     }
 
     static let commonInputSources: [(code: Int, name: String)] = [

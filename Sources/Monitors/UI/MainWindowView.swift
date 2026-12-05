@@ -145,6 +145,29 @@ struct MainWindowView: View {
                     .accessibilityLabel(display.name)
                     .accessibilityValue(display.currentMode?.resolutionLabel ?? "")
                 }
+
+                ForEach(appState.displayManager.disconnectedDisplays) { display in
+                    VStack(spacing: 8) {
+                        Image(systemName: display.symbolName)
+                            .font(.system(size: 32, weight: .light))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 84, height: 50)
+
+                        Text(display.name)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        Button("Reconnect") {
+                            appState.displayManager.setDisplayEnabled(true, for: display.id)
+                        }
+                        .controlSize(.mini)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .opacity(0.75)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
@@ -394,6 +417,16 @@ struct MainWindowView: View {
                 }
                 LabeledContent("Display ID", value: "\(display.id)")
                 LabeledContent("Vendor / Model", value: String(format: "0x%04X / 0x%04X", display.vendorNumber, display.modelNumber))
+            }
+
+            if !display.isBuiltIn && appState.displayManager.displays.count > 1 {
+                Section("Connection") {
+                    Button(role: .destructive) {
+                        appState.displayManager.setDisplayEnabled(false, for: display.id)
+                    } label: {
+                        Label("Disconnect Display", systemImage: "power")
+                    }
+                }
             }
         }
         .formStyle(.grouped)
