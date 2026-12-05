@@ -97,21 +97,32 @@ struct MenuBarView: View {
     }
 
     private var displaysSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(appState.displayManager.displays) { display in
+        let allDisplays = (appState.displayManager.displays + appState.displayManager.disconnectedDisplays)
+            .sorted { lhs, rhs in
+                if lhs.isBuiltIn != rhs.isBuiltIn { return lhs.isBuiltIn }
+                return lhs.id < rhs.id
+            }
+        let disconnectedIDs = Set(appState.displayManager.disconnectedDisplays.map(\.id))
+
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(allDisplays) { display in
+                let isDisconnected = disconnectedIDs.contains(display.id)
                 let isSelected = display.id == activeDisplay?.id
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Button {
-                            selectedDisplayID = display.id
+                            if !isDisconnected {
+                                selectedDisplayID = display.id
+                            }
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: display.symbolName)
                                     .font(.subheadline)
-                                    .foregroundStyle(isSelected ? .primary : .secondary)
+                                    .foregroundStyle(isDisconnected ? .tertiary : (isSelected ? .primary : .secondary))
                                     .frame(width: 18)
                                 Text(display.name)
                                     .font(.body.weight(.medium))
+                                    .foregroundStyle(isDisconnected ? .secondary : .primary)
                                     .lineLimit(1)
                             }
                         }
@@ -119,7 +130,7 @@ struct MenuBarView: View {
 
                         Spacer()
 
-                        if appState.displayManager.hasNotchVariants(for: display) {
+                        if appState.displayManager.hasNotchVariants(for: display) && !isDisconnected {
                             Button {
                                 let included = appState.displayManager.isNotchAreaIncluded(for: display)
                                 appState.displayManager.setNotchAreaIncluded(!included, for: display.id)
@@ -135,22 +146,26 @@ struct MenuBarView: View {
                             .accessibilityLabel("Include Notch Area")
                             .accessibilityValue(appState.displayManager.isNotchAreaIncluded(for: display) ? "On" : "Off")
                         }
-                        if let mode = display.currentMode {
+                        if isDisconnected {
+                            Text("Off")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else if let mode = display.currentMode {
                             Text(mode.resolutionLabel)
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
-                        if !display.isBuiltIn && appState.displayManager.displays.count > 1 {
-                            Button {
-                                appState.displayManager.setDisplayEnabled(false, for: display.id)
-                            } label: {
-                                Image(systemName: "power")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Disconnect Display")
-                            .accessibilityLabel("Disconnect \(display.name)")
+                        if !display.isBuiltIn && (isDisconnected || appState.displayManager.displays.count > 1) {
+                            Toggle("", isOn: Binding(
+                                get: { !isDisconnected },
+                                set: { enabled in
+                                    appState.displayManager.setDisplayEnabled(enabled, for: display.id)
+                                }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .accessibilityLabel("Enable \(display.name)")
                         }
                     }
 
@@ -167,14 +182,16 @@ struct MenuBarView: View {
                             in: 0.05...1.0
                         )
                         .controlSize(.small)
+                        .disabled(isDisconnected)
                         Text("\(Int((display.brightness * 100).rounded()))%")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .trailing)
                     }
+                    .opacity(isDisconnected ? 0.45 : 1.0)
 
                     let logicalModes = appState.displayManager.uniqueLogicalModes(for: display)
-                    if logicalModes.count > 1, let current = display.currentMode {
+                    if !isDisconnected, logicalModes.count > 1, let current = display.currentMode {
                         let actualIdx = logicalModes.firstIndex(where: { $0.width == current.width }) ?? 0
                         let shownIdx = draftResolutionIndices[display.id] ?? actualIdx
                         HStack(spacing: 8) {
@@ -209,7 +226,7 @@ struct MenuBarView: View {
                         }
                     }
 
-                    if !display.isBuiltIn && display.supportsDDC {
+                    if !isDisconnected && !display.isBuiltIn && display.supportsDDC {
                         HStack(spacing: 8) {
                             Button {
                                 appState.displayManager.toggleMute(for: display.id)
@@ -238,25 +255,6 @@ struct MenuBarView: View {
                                 .frame(width: 44, alignment: .trailing)
                         }
                     }
-                }
-                .padding(.horizontal, 6)
-            }
-
-            ForEach(appState.displayManager.disconnectedDisplays) { display in
-                HStack(spacing: 8) {
-                    Image(systemName: display.symbolName)
-                        .font(.subheadline)
-                        .foregroundStyle(.tertiary)
-                        .frame(width: 18)
-                    Text(display.name)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    Button("Reconnect") {
-                        appState.displayManager.setDisplayEnabled(true, for: display.id)
-                    }
-                    .controlSize(.small)
                 }
                 .padding(.horizontal, 6)
             }

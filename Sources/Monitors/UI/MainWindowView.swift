@@ -421,11 +421,12 @@ struct MainWindowView: View {
 
             if !display.isBuiltIn && appState.displayManager.displays.count > 1 {
                 Section("Connection") {
-                    Button(role: .destructive) {
-                        appState.displayManager.setDisplayEnabled(false, for: display.id)
-                    } label: {
-                        Label("Disconnect Display", systemImage: "power")
-                    }
+                    Toggle("Display Connected", isOn: Binding(
+                        get: { true },
+                        set: { enabled in
+                            appState.displayManager.setDisplayEnabled(enabled, for: display.id)
+                        }
+                    ))
                 }
             }
         }
